@@ -6,6 +6,7 @@ package dev.tamboui.tui;
 
 import java.time.Duration;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.LongSupplier;
 
 import dev.tamboui.terminal.KeyboardProtocol;
 import dev.tamboui.tui.bindings.BindingSets;
@@ -46,10 +47,18 @@ public final class InlineTuiConfig {
     private final Bindings bindings;
     private final ScheduledExecutorService scheduler;
     private final KeyboardProtocol keyboardProtocol;
+    private final LongSupplier timeSource;
 
     private InlineTuiConfig(int height, Duration tickRate, Duration pollTimeout,
                             boolean clearOnClose, boolean bracketedPaste, Bindings bindings,
                             ScheduledExecutorService scheduler, KeyboardProtocol keyboardProtocol) {
+        this(height, tickRate, pollTimeout, clearOnClose, bracketedPaste, bindings, scheduler, keyboardProtocol, null);
+    }
+
+    private InlineTuiConfig(int height, Duration tickRate, Duration pollTimeout,
+                            boolean clearOnClose, boolean bracketedPaste, Bindings bindings,
+                            ScheduledExecutorService scheduler, KeyboardProtocol keyboardProtocol,
+                            LongSupplier timeSource) {
         this.height = height;
         this.tickRate = tickRate;
         this.pollTimeout = pollTimeout;
@@ -58,6 +67,7 @@ public final class InlineTuiConfig {
         this.bindings = bindings;
         this.scheduler = scheduler;
         this.keyboardProtocol = keyboardProtocol != null ? keyboardProtocol : KeyboardProtocol.AUTO;
+        this.timeSource = timeSource != null ? timeSource : System::nanoTime;
     }
 
     /**
@@ -182,6 +192,17 @@ public final class InlineTuiConfig {
     }
 
     /**
+     * Returns the monotonic time source used to drive ticks and animation clocks.
+     * <p>
+     * Defaults to {@link System#nanoTime()}.
+     *
+     * @return the time source returning nanoseconds
+     */
+    public LongSupplier timeSource() {
+        return timeSource;
+    }
+
+    /**
      * Returns a builder pre-populated with this config's values.
      * <p>
      * This is useful for creating a modified copy of an existing config.
@@ -197,6 +218,7 @@ public final class InlineTuiConfig {
         b.bindings = bindings;
         b.scheduler = scheduler;
         b.keyboardProtocol = keyboardProtocol;
+        b.timeSource = timeSource;
         return b;
     }
 
@@ -219,6 +241,7 @@ public final class InlineTuiConfig {
         private Bindings bindings = BindingSets.defaults();
         private ScheduledExecutorService scheduler;
         private KeyboardProtocol keyboardProtocol = KeyboardProtocol.AUTO;
+        private LongSupplier timeSource = System::nanoTime;
 
         private Builder(int height) {
             if (height <= 0) {
@@ -337,12 +360,25 @@ public final class InlineTuiConfig {
         }
 
         /**
+         * Sets the monotonic time source used to drive ticks and animation clocks.
+         * <p>
+         * Defaults to {@link System#nanoTime()}.
+         *
+         * @param timeSource the time source returning nanoseconds, or null to use the default
+         * @return this builder
+         */
+        public Builder timeSource(LongSupplier timeSource) {
+            this.timeSource = timeSource != null ? timeSource : System::nanoTime;
+            return this;
+        }
+
+        /**
          * Builds the configuration.
          *
          * @return a new InlineTuiConfig
          */
         public InlineTuiConfig build() {
-            return new InlineTuiConfig(height, tickRate, pollTimeout, clearOnClose, bracketedPaste, bindings, scheduler, keyboardProtocol);
+            return new InlineTuiConfig(height, tickRate, pollTimeout, clearOnClose, bracketedPaste, bindings, scheduler, keyboardProtocol, timeSource);
         }
     }
 }
