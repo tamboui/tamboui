@@ -322,6 +322,33 @@ class MarkdownViewTest {
     }
 
     @Test
+    @DisplayName("renders a GFM table with column alignments")
+    void rendersTableWithColumnAlignments() {
+        String md = "| Item | Cost |\n| :--- | ---: |\n| Tea | 5 |\n| Cake | 12 |";
+        MarkdownView view = MarkdownView.builder().source(md).build();
+        Buffer buffer = renderInto(view, 20, 3);
+
+        // Column 0 is left-aligned (width 4): "Item" at (0, 0), "Tea" at (0, 1)
+        assertThat(buffer.get(0, 0).symbol()).isEqualTo("I");
+        assertThat(buffer.get(0, 1).symbol()).isEqualTo("T");
+
+        // Column 1 is right-aligned (Constraint.fit() width 4, starting at x=5 after 1-col spacing).
+        assertThat(buffer.get(5, 0).symbol()).isEqualTo("C");
+        assertThat(buffer.get(6, 0).symbol()).isEqualTo("o");
+        assertThat(buffer.get(7, 0).symbol()).isEqualTo("s");
+        assertThat(buffer.get(8, 0).symbol()).isEqualTo("t");
+
+        // "5" (len 1) -> 5 + (4 - 1) = 8
+        assertThat(buffer.get(7, 1).symbol()).isEqualTo(" ");
+        assertThat(buffer.get(8, 1).symbol()).isEqualTo("5");
+
+        // "12" (len 2) -> 5 + (4 - 2) = 7
+        assertThat(buffer.get(6, 2).symbol()).isEqualTo(" ");
+        assertThat(buffer.get(7, 2).symbol()).isEqualTo("1");
+        assertThat(buffer.get(8, 2).symbol()).isEqualTo("2");
+    }
+
+    @Test
     @DisplayName("scrolls past the first chunk when scroll is set")
     void scrollsContent() {
         // Layout produces: heading(1) + rule(1) + spacer(1) + paragraph(1) = 4 rows
