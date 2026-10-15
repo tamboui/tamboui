@@ -513,35 +513,86 @@ public final class TextWrapper {
             return line;
         }
 
-        String fullText = lineToString(line);
-        Style lineStyle = getLineStyle(line);
-
         int ellipsisWidth = CharWidth.of(ELLIPSIS);
         if (maxWidth <= ellipsisWidth) {
-            return Line.from(new Span(CharWidth.substringByWidth(fullText, maxWidth), lineStyle));
+            return clipLine(line, maxWidth);
         }
 
         int availableWidth = maxWidth - ellipsisWidth;
-        String truncated;
+        List<Span> spans = line.spans();
+        List<Span> out = new ArrayList<>();
+        List<Span> tail = new ArrayList<>();
+        Style ellipsisStyle;
         switch (position) {
             case START:
-                truncated = ELLIPSIS + CharWidth.substringByWidthFromEnd(fullText, availableWidth);
+                ellipsisStyle = keepTailSpans(spans, availableWidth, tail);
                 break;
-            case MIDDLE: {
-                int leftWidth = (availableWidth + 1) / 2;
-                int rightWidth = availableWidth / 2;
-                truncated = CharWidth.substringByWidth(fullText, leftWidth)
-                        + ELLIPSIS
-                        + CharWidth.substringByWidthFromEnd(fullText, rightWidth);
+            case MIDDLE:
+                ellipsisStyle = keepHeadSpans(spans, (availableWidth + 1) / 2, out);
+                keepTailSpans(spans, availableWidth / 2, tail);
                 break;
-            }
             case END:
             default:
-                truncated = CharWidth.substringByWidth(fullText, availableWidth) + ELLIPSIS;
+                ellipsisStyle = keepHeadSpans(spans, availableWidth, out);
                 break;
         }
 
-        return Line.from(new Span(truncated, lineStyle));
+        appendSpan(out, ELLIPSIS, ellipsisStyle);
+        for (Span span : tail) {
+            appendSpan(out, span.content(), span.style());
+        }
+        return out.isEmpty() ? Line.empty() : Line.from(out);
+    }
+
+    private static Style keepHeadSpans(List<Span> spans, int width, List<Span> out) {
+        int remaining = width;
+        int i = 0;
+        while (i < spans.size() && spans.get(i).width() <= remaining) {
+            appendSpan(out, spans.get(i).content(), spans.get(i).style());
+            remaining -= spans.get(i).width();
+            i++;
+        }
+        if (i >= spans.size()) {
+            return spans.isEmpty() ? Style.EMPTY : spans.get(spans.size() - 1).style();
+        }
+        Span cut = spans.get(i);
+        appendSpan(out, CharWidth.substringByWidth(cut.content(), remaining), cut.style());
+        return cut.style();
+    }
+
+    private static Style keepTailSpans(List<Span> spans, int width, List<Span> out) {
+        int remaining = width;
+        int i = spans.size() - 1;
+        while (i >= 0 && spans.get(i).width() <= remaining) {
+            remaining -= spans.get(i).width();
+            i--;
+        }
+        if (i < 0) {
+            for (Span span : spans) {
+                appendSpan(out, span.content(), span.style());
+            }
+            return spans.isEmpty() ? Style.EMPTY : spans.get(0).style();
+        }
+        Span cut = spans.get(i);
+        appendSpan(out, CharWidth.substringByWidthFromEnd(cut.content(), remaining), cut.style());
+        for (int j = i + 1; j < spans.size(); j++) {
+            appendSpan(out, spans.get(j).content(), spans.get(j).style());
+        }
+        return cut.style();
+    }
+
+    private static void appendSpan(List<Span> out, String content, Style style) {
+        if (content.isEmpty()) {
+            return;
+        }
+        if (!out.isEmpty()) {
+            Span last = out.get(out.size() - 1);
+            if (last.style().equals(style)) {
+                out.set(out.size() - 1, new Span(last.content() + content, style));
+                return;
+            }
+        }
+        out.add(new Span(content, style));
     }
 
     private static String lineToString(Line line) {
@@ -550,11 +601,6 @@ public final class TextWrapper {
             sb.append(span.content());
         }
         return sb.toString();
-    }
-
-    private static Style getLineStyle(Line line) {
-        List<Span> spans = line.spans();
-        return spans.isEmpty() ? Style.EMPTY : spans.get(0).style();
     }
 
     private static int leadingWhitespaceWidth(CharSequence text) {
