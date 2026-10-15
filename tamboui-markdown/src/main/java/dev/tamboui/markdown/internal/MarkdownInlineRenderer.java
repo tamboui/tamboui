@@ -24,10 +24,10 @@ import org.commonmark.node.Text;
 import dev.tamboui.markdown.MarkdownStyles;
 import dev.tamboui.style.Overflow;
 import dev.tamboui.style.Style;
-import dev.tamboui.text.CharWidth;
-import dev.tamboui.text.GraphemeClusters;
 import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
+import dev.tamboui.text.TextWrapOptions;
+import dev.tamboui.text.TextWrapper;
 
 /**
  * Renders the inline children of a markdown block node into a list of
@@ -35,8 +35,6 @@ import dev.tamboui.text.Span;
  * descends into emphasis, strong, code, and link nodes.
  */
 public final class MarkdownInlineRenderer {
-
-    private static final String ELLIPSIS = "...";
 
     private MarkdownInlineRenderer() {
     }
@@ -92,284 +90,16 @@ public final class MarkdownInlineRenderer {
 
     private static List<Line> applyOverflow(
         List<List<Span>> sourceLines, int maxWidth, Overflow overflow) {
-        List<Line> result = new ArrayList<>();
-        switch (overflow) {
-            case CLIP:
-                for (List<Span> spans : sourceLines) {
-                    result.add(clipSpans(spans, maxWidth));
-                }
-                break;
-            case WRAP_CHARACTER:
-                for (List<Span> spans : sourceLines) {
-                    wrapByCharacter(spans, maxWidth, result);
-                }
-                break;
-            case ELLIPSIS:
-                for (List<Span> spans : sourceLines) {
-                    result.add(ellipsizeSpans(spans, maxWidth, EllipsisPosition.END));
-                }
-                break;
-            case ELLIPSIS_START:
-                for (List<Span> spans : sourceLines) {
-                    result.add(ellipsizeSpans(spans, maxWidth, EllipsisPosition.START));
-                }
-                break;
-            case ELLIPSIS_MIDDLE:
-                for (List<Span> spans : sourceLines) {
-                    result.add(ellipsizeSpans(spans, maxWidth, EllipsisPosition.MIDDLE));
-                }
-                break;
-            case WRAP_WORD:
-            default:
-                for (List<Span> spans : sourceLines) {
-                    wrapByWord(spans, maxWidth, result);
-                }
-                break;
+        List<Line> lines = new ArrayList<>(sourceLines.size());
+        for (List<Span> spans : sourceLines) {
+            lines.add(Line.from(spans));
         }
+        List<Line> result = TextWrapper.wrap(lines, maxWidth, TextWrapOptions.of(overflow));
         if (result.isEmpty()) {
+            result = new ArrayList<>();
             result.add(Line.empty());
         }
         return result;
-    }
-
-    private static void wrapByWord(List<Span> spans, int maxWidth, List<Line> out) {
-        List<Span> current = new ArrayList<>();
-        int currentWidth = 0;
-        for (Span span : spans) {
-            String content = span.content();
-            int idx = 0;
-            int len = content.length();
-            while (idx < len) {
-                int wordEnd = nextWordEnd(content, idx);
-                String segment = content.substring(idx, wordEnd);
-                int segWidth = CharWidth.of(segment);
-
-                if (currentWidth + segWidth <= maxWidth) {
-                    appendSegment(current, segment, span.style());
-                    currentWidth += segWidth;
-                    idx = wordEnd;
-                    continue;
-                }
-
-                if (currentWidth == 0) {
-                    String head = CharWidth.substringByWidth(segment, maxWidth);
-                    if (head.isEmpty()) {
-                        // Keep the first grapheme together even when it is wider than the line.
-                        String wide = firstTooWideCluster(segment);
-                        appendSegment(current, wide, span.style());
-                        currentWidth = CharWidth.of(wide);
-                        idx += wide.length();
-                        continue;
-                    }
-                    appendSegment(current, head, span.style());
-                    out.add(toLine(current));
-                    current = new ArrayList<>();
-                    currentWidth = 0;
-                    idx += head.length();
-                } else {
-                    out.add(toLine(current));
-                    current = new ArrayList<>();
-                    currentWidth = 0;
-                    while (idx < len && content.charAt(idx) == ' ') {
-                        idx++;
-                    }
-                }
-            }
-        }
-        out.add(toLine(current));
-    }
-
-    private static void wrapByCharacter(List<Span> spans, int maxWidth, List<Line> out) {
-        List<Span> current = new ArrayList<>();
-        int currentWidth = 0;
-        for (Span span : spans) {
-            String content = span.content();
-            int idx = 0;
-            while (idx < content.length()) {
-                int remaining = maxWidth - currentWidth;
-                if (remaining <= 0) {
-                    out.add(toLine(current));
-                    current = new ArrayList<>();
-                    currentWidth = 0;
-                    remaining = maxWidth;
-                }
-                String tail = content.substring(idx);
-                String head = CharWidth.substringByWidth(tail, remaining);
-                if (head.isEmpty()) {
-                    if (currentWidth > 0) {
-                        out.add(toLine(current));
-                        current = new ArrayList<>();
-                        currentWidth = 0;
-                        continue;
-                    }
-                    // Keep the first grapheme together even when it is wider than the line.
-                    head = firstTooWideCluster(tail);
-                }
-                appendSegment(current, head, span.style());
-                currentWidth += CharWidth.of(head);
-                idx += head.length();
-            }
-        }
-        out.add(toLine(current));
-    }
-
-    /** Takes one grapheme wider than the available column, without splitting a ZWJ sequence. */
-    private static String firstTooWideCluster(String text) {
-        return text.substring(0, GraphemeClusters.clusterEnd(text, 0));
-    }
-
-    private static Line clipSpans(List<Span> spans, int maxWidth) {
-        List<Span> out = new ArrayList<>();
-        int remaining = maxWidth;
-        for (Span span : spans) {
-            if (remaining <= 0) {
-                break;
-            }
-            int w = span.width();
-            if (w <= remaining) {
-                out.add(span);
-                remaining -= w;
-            } else {
-                String head = CharWidth.substringByWidth(span.content(), remaining);
-                if (!head.isEmpty()) {
-                    out.add(Span.styled(head, span.style()));
-                }
-                break;
-            }
-        }
-        return toLine(out);
-    }
-
-    /**
-     * Shortens a line that is too wide, keeping the style of each span. The
-     * ellipsis takes the style of the text it replaces next to it: the first
-     * character cut away for END and MIDDLE, the last one for START.
-     */
-    private static Line ellipsizeSpans(List<Span> spans, int maxWidth, EllipsisPosition position) {
-        if (totalWidth(spans) <= maxWidth) {
-            return toLine(new ArrayList<>(spans));
-        }
-        int ellipsisWidth = CharWidth.of(ELLIPSIS);
-        if (maxWidth <= ellipsisWidth) {
-            return clipSpans(spans, maxWidth);
-        }
-        int available = maxWidth - ellipsisWidth;
-        List<Span> out = new ArrayList<>();
-        List<Span> tail = new ArrayList<>();
-        Style ellipsisStyle;
-        switch (position) {
-            case START:
-                ellipsisStyle = keepTail(spans, available, tail);
-                break;
-            case MIDDLE:
-                ellipsisStyle = keepHead(spans, (available + 1) / 2, out);
-                keepTail(spans, available / 2, tail);
-                break;
-            case END:
-            default:
-                ellipsisStyle = keepHead(spans, available, out);
-                break;
-        }
-        appendSegment(out, ELLIPSIS, ellipsisStyle);
-        for (Span span : tail) {
-            appendSegment(out, span.content(), span.style());
-        }
-        return toLine(out);
-    }
-
-    /**
-     * Appends the start of the line that fits in {@code width} columns: the
-     * spans that fit whole, then the head of the next span, cut between
-     * grapheme clusters. The spans must be wider than {@code width} in total.
-     *
-     * @return the style of the span the cut falls in
-     */
-    private static Style keepHead(List<Span> spans, int width, List<Span> out) {
-        int remaining = width;
-        int i = 0;
-        while (spans.get(i).width() <= remaining) {
-            appendSegment(out, spans.get(i).content(), spans.get(i).style());
-            remaining -= spans.get(i).width();
-            i++;
-        }
-        Span cut = spans.get(i);
-        appendSegment(out, CharWidth.substringByWidth(cut.content(), remaining), cut.style());
-        return cut.style();
-    }
-
-    /**
-     * Appends the end of the line that fits in {@code width} columns: the tail
-     * of the span the cut falls in, cut between grapheme clusters, then the
-     * spans after it. The spans must be wider than {@code width} in total.
-     *
-     * @return the style of the span the cut falls in
-     */
-    private static Style keepTail(List<Span> spans, int width, List<Span> out) {
-        int remaining = width;
-        int i = spans.size() - 1;
-        while (spans.get(i).width() <= remaining) {
-            remaining -= spans.get(i).width();
-            i--;
-        }
-        Span cut = spans.get(i);
-        appendSegment(out, CharWidth.substringByWidthFromEnd(cut.content(), remaining), cut.style());
-        for (int j = i + 1; j < spans.size(); j++) {
-            appendSegment(out, spans.get(j).content(), spans.get(j).style());
-        }
-        return cut.style();
-    }
-
-    private static int totalWidth(List<Span> spans) {
-        int total = 0;
-        for (Span span : spans) {
-            total += span.width();
-        }
-        return total;
-    }
-
-    private enum EllipsisPosition {
-        START, MIDDLE, END
-    }
-
-    private static int nextWordEnd(String s, int start) {
-        int len = s.length();
-        if (start >= len) {
-            return len;
-        }
-        char first = s.charAt(start);
-        if (first == ' ') {
-            int i = start;
-            while (i < len && s.charAt(i) == ' ') {
-                i++;
-            }
-            return i;
-        }
-        int i = start;
-        while (i < len && s.charAt(i) != ' ') {
-            i++;
-        }
-        return i;
-    }
-
-    private static void appendSegment(List<Span> current, String content, Style style) {
-        if (content.isEmpty()) {
-            return;
-        }
-        if (!current.isEmpty()) {
-            Span last = current.get(current.size() - 1);
-            if (last.style().equals(style)) {
-                current.set(current.size() - 1, Span.styled(last.content() + content, style));
-                return;
-            }
-        }
-        current.add(Span.styled(content, style));
-    }
-
-    private static Line toLine(List<Span> spans) {
-        if (spans.isEmpty()) {
-            return Line.empty();
-        }
-        return Line.from(new ArrayList<>(spans));
     }
 
     /**
