@@ -185,4 +185,16 @@ class CssLexerTest {
         // color is on line 2
         assertThat(tokens.get(2).position().line()).isEqualTo(2);
     }
+
+    @Test
+    void tokenizesSlashDelimiter() {
+        CssLexer lexer = new CssLexer("1/3");
+        List<Token> tokens = lexer.tokenizeFiltered();
+
+        assertThat(tokens).hasSize(4); // 1, /, 3, EOF
+        assertThat(tokens.get(0)).isInstanceOf(Token.Number.class);
+        assertThat(tokens.get(1)).isInstanceOf(Token.Delim.class);
+        assertThat(((Token.Delim) tokens.get(1)).value()).isEqualTo('/');
+        assertThat(tokens.get(2)).isInstanceOf(Token.Number.class);
+    }
 }
