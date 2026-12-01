@@ -198,9 +198,17 @@ public final class CascadeResolver {
      */
     static <T> Optional<T> convert(PropertyDefinition<T> property, String value) {
         try {
-            return property.convert(value);
+            Optional<T> result = property.convert(value);
+            if (!result.isPresent() && dev.tamboui.css.jfr.InvalidValueEvent.enabled()) {
+                dev.tamboui.css.jfr.InvalidValueEvent.commit(property.name(), value, "unconvertible");
+            }
+            return result;
         } catch (RuntimeException e) {
+            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
             LOGGER.log(Level.FINE, e, () -> "Ignoring invalid value of CSS property " + property.name() + ": " + value);
+            if (dev.tamboui.css.jfr.InvalidValueEvent.enabled()) {
+                dev.tamboui.css.jfr.InvalidValueEvent.commit(property.name(), value, msg);
+            }
             return Optional.empty();
         }
     }
