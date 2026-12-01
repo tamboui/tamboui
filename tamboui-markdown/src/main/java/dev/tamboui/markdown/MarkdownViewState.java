@@ -4,7 +4,6 @@
  */
 package dev.tamboui.markdown;
 
-
 /**
  * State for a {@link MarkdownView} widget, managing scroll position and content dimensions.
  * <p>
@@ -29,7 +28,10 @@ public final class MarkdownViewState {
     private int offset;
     private int totalRows;
     private int viewportHeight;
-    private boolean autoScrollToBottom;
+
+    // Sticky scroll state (aligned with ListState vocabulary)
+    private boolean stickyScroll;
+    private boolean userScrolledAway;
 
     /**
      * Creates a new markdown view state with default values.
@@ -38,7 +40,6 @@ public final class MarkdownViewState {
         this.offset = 0;
         this.totalRows = 0;
         this.viewportHeight = 0;
-        this.autoScrollToBottom = false;
     }
 
     /**
@@ -50,7 +51,6 @@ public final class MarkdownViewState {
         this.offset = Math.max(0, offset);
         this.totalRows = 0;
         this.viewportHeight = 0;
-        this.autoScrollToBottom = false;
     }
 
     /**
@@ -88,7 +88,7 @@ public final class MarkdownViewState {
      */
     public void setOffset(int offset) {
         this.offset = Math.max(0, offset);
-        this.autoScrollToBottom = false;
+        this.userScrolledAway = true;
         clampOffset();
     }
 
@@ -177,6 +177,9 @@ public final class MarkdownViewState {
         if (lines > 0) {
             this.offset += lines;
             clampOffset();
+            if (stickyScroll && maxScroll() > 0 && this.offset >= maxScroll()) {
+                this.userScrolledAway = false;
+            }
         }
     }
 
@@ -199,7 +202,7 @@ public final class MarkdownViewState {
         }
         if (lines > 0) {
             this.offset = Math.max(0, this.offset - lines);
-            this.autoScrollToBottom = false;
+            this.userScrolledAway = true;
         }
     }
 
@@ -221,38 +224,67 @@ public final class MarkdownViewState {
      */
     public void scrollToTop() {
         this.offset = 0;
-        this.autoScrollToBottom = false;
+        this.userScrolledAway = true;
     }
 
     /**
-     * Scrolls to the bottom of the content. Also enables sticky bottom-following
-     * for newly streamed content until scrolled up.
+     * Scrolls to the bottom of the content and resumes sticky auto-scroll so newly
+     * streamed content stays pinned to the bottom until scrolled away.
      */
     public void scrollToBottom() {
+        resumeAutoScroll();
         if (totalRows > 0 && viewportHeight > 0) {
             this.offset = maxScroll();
         }
-        this.autoScrollToBottom = true;
     }
 
     /**
-     * Returns whether the state is set to automatically follow the bottom.
+     * Returns whether the user has scrolled away from the bottom (for sticky scroll).
      *
-     * @return {@code true} if auto-scrolling to bottom
+     * @return {@code true} if the user has scrolled away
      */
-    public boolean isAutoScrollToBottom() {
-        return autoScrollToBottom;
+    public boolean isUserScrolledAway() {
+        return userScrolledAway;
     }
 
     /**
-     * Sets whether to automatically follow the bottom of the content.
-     *
-     * @param autoScrollToBottom {@code true} to enable auto-scrolling to bottom
+     * Marks that the user has scrolled away from the bottom.
      */
-    public void setAutoScrollToBottom(boolean autoScrollToBottom) {
-        this.autoScrollToBottom = autoScrollToBottom;
-        if (autoScrollToBottom && totalRows > 0 && viewportHeight > 0) {
-            this.offset = maxScroll();
+    public void markUserScrolledAway() {
+        this.userScrolledAway = true;
+    }
+
+    /**
+     * Resumes auto-scrolling to the bottom (for sticky scroll).
+     * <p>
+     * The scroll offset will stay pinned to the bottom during subsequent renders
+     * until the user scrolls away.
+     */
+    public void resumeAutoScroll() {
+        this.stickyScroll = true;
+        this.userScrolledAway = false;
+    }
+
+    /**
+     * Applies sticky scroll logic, clamping the offset and keeping it pinned to the
+     * bottom unless the user has scrolled away.
+     *
+     * @param totalRows total content rows
+     * @param viewportHeight visible viewport height
+     */
+    public void applyStickyScroll(int totalRows, int viewportHeight) {
+        this.totalRows = Math.max(0, totalRows);
+        this.viewportHeight = Math.max(0, viewportHeight);
+        int maxScroll = maxScroll();
+
+        clampOffset();
+
+        boolean atBottom = maxScroll > 0 && offset >= maxScroll;
+        if (atBottom) {
+            userScrolledAway = false;
+        }
+        if (!userScrolledAway) {
+            offset = maxScroll;
         }
     }
 
@@ -265,11 +297,11 @@ public final class MarkdownViewState {
      * @param viewportHeight visible viewport height
      */
     public void update(int totalRows, int viewportHeight) {
-        this.totalRows = Math.max(0, totalRows);
-        this.viewportHeight = Math.max(0, viewportHeight);
-        if (autoScrollToBottom) {
-            this.offset = maxScroll();
+        if (stickyScroll) {
+            applyStickyScroll(totalRows, viewportHeight);
         } else {
+            this.totalRows = Math.max(0, totalRows);
+            this.viewportHeight = Math.max(0, viewportHeight);
             clampOffset();
         }
     }
@@ -287,7 +319,8 @@ public final class MarkdownViewState {
             "offset=" + offset +
             ", totalRows=" + totalRows +
             ", viewportHeight=" + viewportHeight +
-            ", autoScrollToBottom=" + autoScrollToBottom +
+            ", stickyScroll=" + stickyScroll +
+            ", userScrolledAway=" + userScrolledAway +
             '}';
     }
 }

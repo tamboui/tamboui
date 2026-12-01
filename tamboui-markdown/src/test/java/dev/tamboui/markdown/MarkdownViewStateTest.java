@@ -22,7 +22,7 @@ class MarkdownViewStateTest {
         assertThat(state.maxScroll()).isEqualTo(0);
         assertThat(state.canScrollUp()).isFalse();
         assertThat(state.canScrollDown()).isFalse();
-        assertThat(state.isAutoScrollToBottom()).isFalse();
+        assertThat(state.isUserScrolledAway()).isFalse();
     }
 
     @Test
@@ -98,24 +98,24 @@ class MarkdownViewStateTest {
     }
 
     @Test
-    @DisplayName("scrollToTop resets offset to 0 and clears autoScrollToBottom")
+    @DisplayName("scrollToTop resets offset to 0 and marks user scrolled away")
     void scrollToTop() {
         MarkdownViewState state = new MarkdownViewState();
         state.update(20, 5);
         state.scrollToBottom();
-        assertThat(state.isAutoScrollToBottom()).isTrue();
+        assertThat(state.isUserScrolledAway()).isFalse();
 
         state.scrollToTop();
         assertThat(state.offset()).isEqualTo(0);
-        assertThat(state.isAutoScrollToBottom()).isFalse();
+        assertThat(state.isUserScrolledAway()).isTrue();
     }
 
     @Test
-    @DisplayName("scrollToBottom jumps to maxScroll and follows content growth")
+    @DisplayName("scrollToBottom and applyStickyScroll follow content growth until scrolled away")
     void scrollToBottomAndFollow() {
         MarkdownViewState state = new MarkdownViewState();
         state.scrollToBottom();
-        assertThat(state.isAutoScrollToBottom()).isTrue();
+        assertThat(state.isUserScrolledAway()).isFalse();
 
         // Initial render: 10 rows, viewport 4 -> maxScroll 6
         state.update(10, 4);
@@ -125,14 +125,20 @@ class MarkdownViewStateTest {
         state.update(15, 4);
         assertThat(state.offset()).isEqualTo(11);
 
-        // Scrolling up pauses auto-follow
+        // Scrolling up marks user scrolled away and pauses auto-follow
         state.scrollUp(2);
         assertThat(state.offset()).isEqualTo(9);
-        assertThat(state.isAutoScrollToBottom()).isFalse();
+        assertThat(state.isUserScrolledAway()).isTrue();
 
         // Further content growth does not interrupt user scroll position
         state.update(20, 4);
         assertThat(state.offset()).isEqualTo(9);
+
+        // resumeAutoScroll re-enables sticky following
+        state.resumeAutoScroll();
+        assertThat(state.isUserScrolledAway()).isFalse();
+        state.applyStickyScroll(25, 4);
+        assertThat(state.offset()).isEqualTo(21);
     }
 
     @Test

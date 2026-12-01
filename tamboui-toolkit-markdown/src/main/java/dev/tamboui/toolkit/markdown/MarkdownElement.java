@@ -212,9 +212,6 @@ public final class MarkdownElement extends StyledElement<MarkdownElement> {
             .syntaxHighlighter(syntaxHighlighter)
             .syntaxTheme(effectiveSyntaxTheme)
             .scroll(scroll);
-        if (state != null) {
-            b.state(state);
-        }
         if (styles != null) {
             b.styles(styles);
         }

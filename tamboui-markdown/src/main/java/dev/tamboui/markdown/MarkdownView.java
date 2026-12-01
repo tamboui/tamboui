@@ -6,7 +6,6 @@ package dev.tamboui.markdown;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -156,7 +155,6 @@ public final class MarkdownView implements Widget, StatefulWidget<MarkdownViewSt
     private final SyntaxTheme syntaxTheme;
     private final Overflow overflow;
     private final int scroll;
-    private final MarkdownViewState state;
 
     private MarkdownView(Builder builder) {
         this.source = Objects.requireNonNull(builder.source, "source");
@@ -179,16 +177,6 @@ public final class MarkdownView implements Widget, StatefulWidget<MarkdownViewSt
                 .orElse(Overflow.WRAP_WORD);
         }
         this.scroll = builder.scroll;
-        this.state = builder.state;
-    }
-
-    /**
-     * Returns the markdown view state, if configured on the builder.
-     *
-     * @return optional markdown view state
-     */
-    public Optional<MarkdownViewState> state() {
-        return Optional.ofNullable(state);
     }
 
     /**
@@ -236,15 +224,14 @@ public final class MarkdownView implements Widget, StatefulWidget<MarkdownViewSt
 
     @Override
     public void render(Rect area, Buffer buffer) {
-        render(area, buffer, this.state);
+        render(area, buffer, null);
     }
 
     @Override
     public void render(Rect area, Buffer buffer, MarkdownViewState state) {
-        MarkdownViewState effectiveState = state != null ? state : this.state;
         if (area.isEmpty()) {
-            if (effectiveState != null) {
-                effectiveState.update(0, 0);
+            if (state != null) {
+                state.update(0, 0);
             }
             return;
         }
@@ -255,8 +242,8 @@ public final class MarkdownView implements Widget, StatefulWidget<MarkdownViewSt
             contentArea = block.inner(area);
         }
         if (contentArea.isEmpty()) {
-            if (effectiveState != null) {
-                effectiveState.update(0, 0);
+            if (state != null) {
+                state.update(0, 0);
             }
             return;
         }
@@ -273,16 +260,16 @@ public final class MarkdownView implements Widget, StatefulWidget<MarkdownViewSt
             totalRows += chunk.height(contentArea.width());
         }
 
-        if (effectiveState != null) {
-            effectiveState.update(totalRows, contentArea.height());
+        if (state != null) {
+            state.update(totalRows, contentArea.height());
         }
 
         if (totalRows == 0) {
             return;
         }
 
-        int skip = effectiveState != null
-            ? effectiveState.offset()
+        int skip = state != null
+            ? state.offset()
             : Math.max(0, Math.min(scroll, Math.max(0, totalRows - contentArea.height())));
         int y = contentArea.top();
         int rowsRemaining = contentArea.height();
@@ -450,7 +437,6 @@ public final class MarkdownView implements Widget, StatefulWidget<MarkdownViewSt
         private SyntaxTheme syntaxTheme = SyntaxTheme.DEFAULTS;
         private Overflow overflow;
         private int scroll;
-        private MarkdownViewState state;
 
         private Builder() {
         }
@@ -568,17 +554,6 @@ public final class MarkdownView implements Widget, StatefulWidget<MarkdownViewSt
          */
         public Builder syntaxTheme(SyntaxTheme theme) {
             this.syntaxTheme = Objects.requireNonNull(theme, "theme");
-            return this;
-        }
-
-        /**
-         * Sets the state used to track and control the scroll offset and content dimensions.
-         *
-         * @param state the markdown view state
-         * @return this builder
-         */
-        public Builder state(MarkdownViewState state) {
-            this.state = state;
             return this;
         }
 

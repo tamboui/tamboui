@@ -604,23 +604,6 @@ class MarkdownViewTest {
     }
 
     @Test
-    @DisplayName("Builder state is automatically used when rendering statelessly")
-    void builderStateUsedStatelessly() {
-        String source = "line one\n\nline two\n\nline three";
-        MarkdownViewState state = new MarkdownViewState(1);
-        MarkdownView view = MarkdownView.builder()
-            .source(source)
-            .state(state)
-            .build();
-
-        assertThat(view.state()).contains(state);
-
-        Buffer buffer = renderInto(view, 30, 3);
-        assertThat(state.totalRows()).isEqualTo(5);
-        assertThat(state.offset()).isEqualTo(1);
-    }
-
-    @Test
     @DisplayName("Auto-scroll follows newly appended content during streaming")
     void autoScrollFollowsStreamingContent() {
         MarkdownViewState state = new MarkdownViewState();
