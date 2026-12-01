@@ -258,4 +258,39 @@ class LineGaugeTest {
 
         BufferAssertions.assertThat(buffer).hasRow(0, "Download            ");
     }
+
+    @Test
+    @DisplayName("LineGauge renders with programmatic gradient")
+    void rendersWithGradient() {
+        LineGauge gauge = LineGauge.builder()
+            .percent(100)
+            .gradient(Color.GREEN, Color.RED)
+            .build();
+        Rect area = new Rect(0, 0, 5, 1);
+        Buffer buffer = Buffer.empty(area);
+
+        gauge.render(area, buffer);
+
+        BufferAssertions.assertThat(buffer).at(0, 0).hasForeground(Color.GREEN);
+        BufferAssertions.assertThat(buffer).at(4, 0).hasForeground(Color.RED);
+    }
+
+    @Test
+    @DisplayName("LineGauge renders with CSS gradient properties")
+    void rendersWithCssGradient() {
+        TestStylePropertyResolver resolver = TestStylePropertyResolver.builder()
+            .set("gradient", dev.tamboui.style.ColorGradient.of(Color.GREEN, Color.RED))
+            .build();
+        LineGauge gauge = LineGauge.builder()
+            .percent(100)
+            .styleResolver(resolver)
+            .build();
+        Rect area = new Rect(0, 0, 5, 1);
+        Buffer buffer = Buffer.empty(area);
+
+        gauge.render(area, buffer);
+
+        BufferAssertions.assertThat(buffer).at(0, 0).hasForeground(Color.GREEN);
+        BufferAssertions.assertThat(buffer).at(4, 0).hasForeground(Color.RED);
+    }
 }

@@ -4,11 +4,14 @@
  */
 package dev.tamboui.widgets.gauge;
 
+import java.util.Optional;
+
 import dev.tamboui.buffer.Buffer;
 import dev.tamboui.buffer.Cell;
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.ColorConverter;
+import dev.tamboui.style.ColorGradient;
 import dev.tamboui.style.PropertyDefinition;
 import dev.tamboui.style.PropertyRegistry;
 import dev.tamboui.style.StandardProperties;
@@ -20,6 +23,7 @@ import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
 import dev.tamboui.widget.Widget;
 import dev.tamboui.widgets.block.Block;
+import dev.tamboui.widgets.sparkline.Sparkline;
 
 /**
  * A progress bar widget that renders a bar filled according to the progress value.
@@ -39,6 +43,11 @@ import dev.tamboui.widgets.block.Block;
  * }</pre>
  */
 public final class Gauge implements Widget {
+
+    /**
+     * CSS property for the bar color gradient ({@code gradient}).
+     */
+    public static final PropertyDefinition<ColorGradient> GRADIENT = Sparkline.GRADIENT;
 
     // Unicode block characters for sub-cell precision (1/8 increments)
     private static final String[] UNICODE_BLOCKS = {
@@ -62,7 +71,7 @@ public final class Gauge implements Widget {
             PropertyDefinition.of("gauge-color", ColorConverter.INSTANCE);
 
     static {
-        PropertyRegistry.register(GAUGE_COLOR);
+        PropertyRegistry.registerAll(GAUGE_COLOR, GRADIENT);
     }
 
     private final double ratio;
@@ -71,12 +80,15 @@ public final class Gauge implements Widget {
     private final Style style;
     private final Style gaugeStyle;
     private final boolean useUnicode;
+    private final ColorGradient gradient;
 
     private Gauge(Builder builder) {
         this.ratio = builder.ratio;
         this.label = builder.label;
         this.block = builder.block;
         this.useUnicode = builder.useUnicode;
+
+        this.gradient = builder.resolveGradient();
 
         // Resolve style-aware properties
         Color resolvedBg = builder.resolveBackground();
@@ -93,6 +105,15 @@ public final class Gauge implements Widget {
             baseGaugeStyle = baseGaugeStyle.fg(resolvedGaugeColor);
         }
         this.gaugeStyle = baseGaugeStyle;
+    }
+
+    /**
+     * Returns the color gradient, if configured.
+     *
+     * @return the color gradient, or empty
+     */
+    public Optional<ColorGradient> gradient() {
+        return Optional.ofNullable(gradient);
     }
 
     /**
@@ -151,8 +172,13 @@ public final class Gauge implements Widget {
 
         // Render filled portion
         for (int x = gaugeArea.left(); x < gaugeArea.left() + fullCells && x < gaugeArea.right(); x++) {
+            Style cellStyle = gaugeStyle;
+            if (gradient != null) {
+                double frac = totalWidth > 1 ? (double) (x - gaugeArea.left()) / (totalWidth - 1) : 0.0;
+                cellStyle = cellStyle.fg(gradient.at(frac));
+            }
             for (int y = gaugeArea.top(); y < gaugeArea.bottom(); y++) {
-                buffer.set(x, y, new Cell(UNICODE_BLOCKS[8], gaugeStyle)); // Full block
+                buffer.set(x, y, new Cell(UNICODE_BLOCKS[8], cellStyle)); // Full block
             }
         }
 
@@ -162,8 +188,13 @@ public final class Gauge implements Widget {
             int blockIndex = (int) (fractional * 8);
             if (blockIndex > 0) {
                 int x = gaugeArea.left() + fullCells;
+                Style cellStyle = gaugeStyle;
+                if (gradient != null) {
+                    double frac = totalWidth > 1 ? (double) (x - gaugeArea.left()) / (totalWidth - 1) : 0.0;
+                    cellStyle = cellStyle.fg(gradient.at(frac));
+                }
                 for (int y = gaugeArea.top(); y < gaugeArea.bottom(); y++) {
-                    buffer.set(x, y, new Cell(UNICODE_BLOCKS[blockIndex], gaugeStyle));
+                    buffer.set(x, y, new Cell(UNICODE_BLOCKS[blockIndex], cellStyle));
                 }
             }
         }
@@ -225,6 +256,7 @@ public final class Gauge implements Widget {
         // Style-aware properties (resolved via styleResolver in build())
         private Color background;
         private Color gaugeColor;
+        private ColorGradient gradient;
 
         private Builder() {}
 
@@ -378,6 +410,28 @@ public final class Gauge implements Widget {
         }
 
         /**
+         * Sets color gradient stops to map the filled bar across its width.
+         *
+         * @param stops the color gradient stops
+         * @return this builder
+         */
+        public Builder gradient(Color... stops) {
+            this.gradient = (stops != null && stops.length > 0) ? ColorGradient.of(stops) : null;
+            return this;
+        }
+
+        /**
+         * Sets a color gradient to map the filled bar across its width.
+         *
+         * @param gradient the color gradient
+         * @return this builder
+         */
+        public Builder gradient(ColorGradient gradient) {
+            this.gradient = gradient;
+            return this;
+        }
+
+        /**
          * Builds the gauge.
          *
          * @return the new gauge
@@ -393,6 +447,10 @@ public final class Gauge implements Widget {
 
         private Color resolveGaugeColor() {
             return styleResolver.resolve(GAUGE_COLOR, gaugeColor);
+        }
+
+        private ColorGradient resolveGradient() {
+            return styleResolver.resolve(GRADIENT, gradient);
         }
     }
 }

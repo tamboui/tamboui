@@ -4,11 +4,14 @@
  */
 package dev.tamboui.widgets.gauge;
 
+import java.util.Optional;
+
 import dev.tamboui.buffer.Buffer;
 import dev.tamboui.buffer.Cell;
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.ColorConverter;
+import dev.tamboui.style.ColorGradient;
 import dev.tamboui.style.PropertyDefinition;
 import dev.tamboui.style.PropertyRegistry;
 import dev.tamboui.style.StandardProperties;
@@ -17,6 +20,7 @@ import dev.tamboui.style.StylePropertyResolver;
 import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
 import dev.tamboui.widget.Widget;
+import dev.tamboui.widgets.sparkline.Sparkline;
 
 /**
  * A progress indicator that renders as a horizontal line.
@@ -34,6 +38,11 @@ import dev.tamboui.widget.Widget;
  * }</pre>
  */
 public final class LineGauge implements Widget {
+
+    /**
+     * CSS property for the bar color gradient ({@code gradient}).
+     */
+    public static final PropertyDefinition<ColorGradient> GRADIENT = Sparkline.GRADIENT;
 
     /**
      * Line character set using thin lines.
@@ -67,7 +76,7 @@ public final class LineGauge implements Widget {
             PropertyDefinition.of("unfilled-color", ColorConverter.INSTANCE);
 
     static {
-        PropertyRegistry.registerAll(FILLED_COLOR, UNFILLED_COLOR);
+        PropertyRegistry.registerAll(FILLED_COLOR, UNFILLED_COLOR, GRADIENT);
     }
 
     private final double ratio;
@@ -76,11 +85,14 @@ public final class LineGauge implements Widget {
     private final Style filledStyle;
     private final Style unfilledStyle;
     private final LineSet lineSet;
+    private final ColorGradient gradient;
 
     private LineGauge(Builder builder) {
         this.ratio = builder.ratio;
         this.label = builder.label;
         this.lineSet = builder.lineSet;
+
+        this.gradient = builder.resolveGradient();
 
         // Resolve style-aware properties
         Color resolvedBg = builder.resolveBackground();
@@ -104,6 +116,15 @@ public final class LineGauge implements Widget {
             baseUnfilledStyle = baseUnfilledStyle.fg(resolvedUnfilledColor);
         }
         this.unfilledStyle = baseUnfilledStyle;
+    }
+
+    /**
+     * Returns the color gradient, if configured.
+     *
+     * @return the color gradient, or empty
+     */
+    public Optional<ColorGradient> gradient() {
+        return Optional.ofNullable(gradient);
     }
 
     /**
@@ -164,7 +185,12 @@ public final class LineGauge implements Widget {
 
         // Render filled portion
         for (int x = startX; x < startX + filledWidth; x++) {
-            buffer.set(x, y, new Cell(lineSet.filled(), filledStyle));
+            Style cellStyle = filledStyle;
+            if (gradient != null) {
+                double frac = gaugeWidth > 1 ? (double) (x - startX) / (gaugeWidth - 1) : 0.0;
+                cellStyle = cellStyle.fg(gradient.at(frac));
+            }
+            buffer.set(x, y, new Cell(lineSet.filled(), cellStyle));
         }
 
         // Render unfilled portion
@@ -256,6 +282,7 @@ public final class LineGauge implements Widget {
         private Color background;
         private Color filledColor;
         private Color unfilledColor;
+        private ColorGradient gradient;
 
         private Builder() {}
 
@@ -420,6 +447,28 @@ public final class LineGauge implements Widget {
         }
 
         /**
+         * Sets the color gradient for the filled portion of the gauge.
+         *
+         * @param stops gradient color stops
+         * @return this builder
+         */
+        public Builder gradient(Color... stops) {
+            this.gradient = stops != null && stops.length > 0 ? ColorGradient.of(stops) : null;
+            return this;
+        }
+
+        /**
+         * Sets the color gradient for the filled portion of the gauge.
+         *
+         * @param gradient the color gradient
+         * @return this builder
+         */
+        public Builder gradient(ColorGradient gradient) {
+            this.gradient = gradient;
+            return this;
+        }
+
+        /**
          * Builds the line gauge.
          *
          * @return the new line gauge
@@ -439,6 +488,10 @@ public final class LineGauge implements Widget {
 
         private Color resolveUnfilledColor() {
             return styleResolver.resolve(UNFILLED_COLOR, unfilledColor);
+        }
+
+        private ColorGradient resolveGradient() {
+            return styleResolver.resolve(GRADIENT, gradient);
         }
     }
 }
