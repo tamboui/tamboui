@@ -30,6 +30,7 @@ import dev.tamboui.style.StringConverter;
 import dev.tamboui.style.Style;
 import dev.tamboui.style.StylePropertyResolver;
 import dev.tamboui.text.Line;
+import dev.tamboui.widget.StatefulWidget;
 import dev.tamboui.widget.Widget;
 import dev.tamboui.widgets.block.Block;
 import dev.tamboui.widgets.syntax.RegexSyntaxHighlighter;
@@ -112,7 +113,7 @@ import dev.tamboui.widgets.syntax.SyntaxTheme;
  *   <li>Images rendered as {@code [image: alt](url)} text spans</li>
  * </ul>
  */
-public final class MarkdownView implements Widget {
+public final class MarkdownView implements Widget, StatefulWidget<MarkdownViewState> {
 
     /** CSS property for the blockquote prefix string drawn at the start of every quoted line. */
     public static final PropertyDefinition<String> BLOCKQUOTE_PREFIX =
@@ -223,7 +224,15 @@ public final class MarkdownView implements Widget {
 
     @Override
     public void render(Rect area, Buffer buffer) {
+        render(area, buffer, null);
+    }
+
+    @Override
+    public void render(Rect area, Buffer buffer, MarkdownViewState state) {
         if (area.isEmpty()) {
+            if (state != null) {
+                state.update(0, 0);
+            }
             return;
         }
         buffer.setStyle(area, style);
@@ -233,6 +242,9 @@ public final class MarkdownView implements Widget {
             contentArea = block.inner(area);
         }
         if (contentArea.isEmpty()) {
+            if (state != null) {
+                state.update(0, 0);
+            }
             return;
         }
         buffer.setStyle(contentArea, style);
@@ -247,11 +259,18 @@ public final class MarkdownView implements Widget {
         for (RenderedChunk chunk : chunks) {
             totalRows += chunk.height(contentArea.width());
         }
+
+        if (state != null) {
+            state.update(totalRows, contentArea.height());
+        }
+
         if (totalRows == 0) {
             return;
         }
 
-        int skip = Math.max(0, Math.min(scroll, Math.max(0, totalRows - contentArea.height())));
+        int skip = state != null
+            ? state.offset()
+            : Math.max(0, Math.min(scroll, Math.max(0, totalRows - contentArea.height())));
         int y = contentArea.top();
         int rowsRemaining = contentArea.height();
         int rowsSkipped = 0;
