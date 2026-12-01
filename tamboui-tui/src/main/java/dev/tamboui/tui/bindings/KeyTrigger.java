@@ -265,8 +265,9 @@ public final class KeyTrigger implements InputTrigger {
      *   <li>Release events are ignored unless explicitly requested with {@link #withKind(KeyEventKind)}</li>
      *   <li>Key code must match (or character matches for character triggers)</li>
      *   <li>Ctrl, Alt, Super, Hyper, and Meta modifiers must match exactly</li>
-     *   <li>Shift is only checked if explicitly required by the trigger</li>
-     *   <li>For character triggers, matches logical, shifted, base-layout, or produced text</li>
+     *   <li>Shift must match exactly for TAB (so plain Tab never matches Shift+Tab)</li>
+     *   <li>For other keys, Shift is only checked if explicitly required by the trigger</li>
+     *   <li>For character triggers, matches logical, shifted, base-layout, or produced text (respecting ignoreCase)</li>
      * </ul>
      *
      * @param event the key event to match against
@@ -296,8 +297,12 @@ public final class KeyTrigger implements InputTrigger {
                 || meta != mods.meta()) {
             return false;
         }
-        // Shift is only checked if explicitly required
-        if (shift && !mods.shift()) {
+        // Shift is checked strictly for TAB (plain Tab never matches Shift+Tab)
+        if (keyCode == KeyCode.TAB) {
+            if (shift != mods.shift()) {
+                return false;
+            }
+        } else if (shift && !mods.shift()) {
             return false;
         }
 
@@ -359,6 +364,37 @@ public final class KeyTrigger implements InputTrigger {
         return false;
     }
 
+
+    @Override
+    public int specificity(Event event) {
+        if (!(event instanceof KeyEvent)) {
+            return 0;
+        }
+        KeyEvent keyEvent = (KeyEvent) event;
+        int score = 0;
+        KeyModifiers mods = keyEvent.modifiers();
+
+        // Exact modifier match vs permissive match
+        if (this.shift == mods.shift()) {
+            score += 100;
+        }
+        if (this.ctrl) {
+            score += 10;
+        }
+        if (this.alt) {
+            score += 10;
+        }
+        if (this.shift) {
+            score += 10;
+        }
+        if (this.keyCode == KeyCode.CHAR && this.character != null) {
+            score += 10;
+            if (!this.ignoreCase) {
+                score += 5;
+            }
+        }
+        return score;
+    }
 
     @Override
     public String describe() {
