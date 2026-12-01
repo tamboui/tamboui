@@ -180,8 +180,11 @@ public final class CascadeResolver {
      * Looks up a property definition by name. The standard properties are checked
      * as well, because they are only added to the registry once
      * {@link StandardProperties} has been used, which can be after the first cascade.
+     *
+     * @param prop the property name
+     * @return the property definition, or empty if not registered
      */
-    private static Optional<PropertyDefinition<?>> findProperty(String prop) {
+    public static Optional<PropertyDefinition<?>> findProperty(String prop) {
         Optional<PropertyDefinition<?>> registered = PropertyRegistry.byName(prop);
         return registered.isPresent() ? registered : StandardProperties.byName(prop);
     }
