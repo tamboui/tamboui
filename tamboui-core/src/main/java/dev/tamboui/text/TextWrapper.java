@@ -10,7 +10,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 import dev.tamboui.style.ContinuationIndent;
 import dev.tamboui.style.Hyperlink;
@@ -641,7 +640,7 @@ public final class TextWrapper {
         String url = hyperlink.url();
         String id = hyperlinkIds.get(url);
         if (id == null) {
-            id = UUID.randomUUID().toString();
+            id = "link-" + Math.abs(url.hashCode());
             hyperlinkIds.put(url, id);
         }
 

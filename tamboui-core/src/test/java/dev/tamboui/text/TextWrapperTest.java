@@ -321,4 +321,24 @@ class TextWrapperTest {
             assertThat(segments.get(0)).containsExactly(0, 0, 0);
         }
     }
+
+    @Test
+    @DisplayName("generated hyperlink IDs during wrapping are stable across calls")
+    void wrappedHyperlinkIdsAreStable() {
+        String url = "https://example.com/docs/long-path";
+        Line line = Line.from(new Span("click this long link text", dev.tamboui.style.Style.EMPTY.hyperlink(url)));
+
+        List<Line> firstWrap = TextWrapper.wrap(line, 10, Overflow.WRAP_WORD);
+        List<Line> secondWrap = TextWrapper.wrap(line, 10, Overflow.WRAP_WORD);
+
+        assertThat(firstWrap.size()).isGreaterThan(1);
+        String firstId = firstWrap.get(0).spans().get(0).style().hyperlink().flatMap(dev.tamboui.style.Hyperlink::id).orElse(null);
+        String secondId = secondWrap.get(0).spans().get(0).style().hyperlink().flatMap(dev.tamboui.style.Hyperlink::id).orElse(null);
+        assertThat(firstId).isNotNull().isEqualTo(secondId);
+        for (Line wrapped : firstWrap) {
+            for (Span span : wrapped.spans()) {
+                span.style().hyperlink().ifPresent(link -> assertThat(link.id()).contains(firstId));
+            }
+        }
+    }
 }
