@@ -26,7 +26,7 @@ jobs:
             version="${tag#v}"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           # Full history + tags so JReleaser resolves the release context.
           fetch-depth: 0
