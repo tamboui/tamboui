@@ -14,6 +14,8 @@ dependencies {
     // Order of backend dependencies matters: first one has higher priority
     runtimeOnly(project(":tamboui-panama-backend"))
     runtimeOnly(project(":tamboui-jline3-backend"))
+    runtimeOnly(project(":tamboui-aesh-backend"))
+    runtimeOnly(project(":tamboui-miniterm-backend"))
 }
 
 tasks.withType<JavaExec>().configureEach {
