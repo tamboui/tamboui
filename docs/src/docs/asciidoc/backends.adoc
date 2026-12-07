@@ -25,6 +25,10 @@ via `ServiceLoader`, so adding one is just a dependency:
 |`tamboui-aesh-backend`
 |Aesh based backend, e.g. for SSH/browser-hosted terminals
 |Java 8+
+
+|`tamboui-miniterm-backend`
+|https://github.com/codejive/java-miniterm[miniterm] based backend, a small library with no dependencies of its own
+|Java 8+
 |===
 
 An application can ship several backends at once. `tamboui-panama-backend` is safe to include
@@ -63,6 +67,25 @@ TuiConfig config = TuiConfig.builder()
     .backendClassLoader(pluginClassLoader)
     .build();
 ----
+
+== The miniterm backend
+
+`tamboui-miniterm-backend` depends on `org.codejive.miniterm:miniterm`, the Java 8+ variant of
+miniterm, which runs `stty` on Unix. On Java 22+ it can use `org.codejive.miniterm:miniterm-ffm`
+instead, which calls the platform directly through the Foreign Function and Memory API. Both
+have the same API, so on the class path replace the one with the other:
+
+[source,kotlin]
+----
+implementation("dev.tamboui:tamboui-miniterm-backend")
+implementation("org.codejive.miniterm:miniterm-ffm:0.2.1")
+configurations.all {
+    exclude(group = "org.codejive.miniterm", module = "miniterm")
+}
+----
+
+Select it with `-Dtamboui.backend=miniterm`. `miniterm-ffm` calls native code, so run with
+`--enable-native-access=ALL-UNNAMED`.
 
 == Troubleshooting
 
