@@ -16,6 +16,7 @@ val modules = listOf(
     "tamboui-jline3-backend",
     "tamboui-panama-backend",
     "tamboui-aesh-backend",
+    "tamboui-miniterm-backend",
     "tamboui-tui",
     "tamboui-picocli",
     "tamboui-toolkit",
