@@ -15,6 +15,7 @@ import dev.tamboui.buffer.Buffer;
 import dev.tamboui.layout.Constraint;
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.Style;
 import dev.tamboui.toolkit.app.ToolkitApp;
 import dev.tamboui.toolkit.element.Element;
@@ -113,6 +114,7 @@ public class MouseDemo extends ToolkitApp {
                 .borderColor(canvas.empty() ? Color.DARK_GRAY : Color.CYAN)
                 .id("canvas")
                 .focusable()
+                .mouseCursor(MouseCursor.CROSSHAIR)
                 .onKeyEvent(this::handleKey)
                 .onMouseEvent(this::handleMouse)
                 .onDrag(new PaintDrag())
@@ -274,6 +276,7 @@ public class MouseDemo extends ToolkitApp {
             .bg(bg)
             .rounded()
             .borderColor(Color.rgb(r, g, b))
+            .mouseCursor(MouseCursor.POINTER)
             .constraint(Constraint.percentage(25));
         }
     }

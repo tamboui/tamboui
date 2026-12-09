@@ -11,6 +11,7 @@ import java.util.Objects;
 
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.Overflow;
 import dev.tamboui.style.StandardProperties;
 import dev.tamboui.style.Style;
@@ -534,6 +535,11 @@ public final class TextAreaElement extends StyledElement<TextAreaElement> {
         } else {
             frame.renderStatefulWidget(widget, area, state);
         }
+    }
+
+    @Override
+    protected MouseCursor defaultMouseCursor() {
+        return MouseCursor.TEXT;
     }
 
     /** Returns the border block to draw around the text, or null when there is none. */
