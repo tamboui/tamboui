@@ -54,6 +54,15 @@ A `Cell` represents a single character with styling:
 include::{snippets-dir}/dev/tamboui/docs/snippets/CoreConceptsSnippets.java[tag=cell-basics,indent=0]
 ----
 
+=== Terminal column widths
+
+`CharWidth` measures display columns, while `GraphemeClusters` defines boundaries for editing, wrapping, and truncating text.
+These need not agree on the number of columns per grapheme: for example, VTE (used by Terminator and GNOME Terminal) advances four columns for `👩‍💻`.
+TamboUI uses VTE's code-point width model when `VTE_VERSION` is set and nonempty at startup, except inside tmux or GNU Screen, which interpret terminal output themselves.
+This model assumes VTE's default narrow width for East Asian ambiguous characters.
+The same width is used for layout and buffer writes without replacing Unicode text, and applications that align columns should also use `CharWidth`.
+
+
 === Frame
 
 A `Frame` wraps a buffer and provides rendering helpers:
