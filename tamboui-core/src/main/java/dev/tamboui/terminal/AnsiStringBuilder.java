@@ -5,9 +5,11 @@
 package dev.tamboui.terminal;
 
 import java.util.EnumSet;
+import java.util.Objects;
 
 import dev.tamboui.style.Hyperlink;
 import dev.tamboui.style.Modifier;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.Style;
 
 /**
@@ -155,6 +157,32 @@ public final class AnsiStringBuilder {
      */
     public static String restoreWindowTitle() {
         return ESC + "[23;2t";
+    }
+
+    /**
+     * Generates an OSC 22 escape sequence to set the terminal mouse pointer shape.
+     * <p>
+     * Format: {@code \033]22;<name>\033\\}
+     *
+     * @param cursor the mouse cursor shape to set (must not be null)
+     * @return the OSC 22 escape sequence
+     * @throws NullPointerException if {@code cursor} is null
+     */
+    public static String mouseCursor(MouseCursor cursor) {
+        Objects.requireNonNull(cursor, "cursor must not be null");
+        return ESC + "]22;" + cursor.cssName() + ESC + "\\";
+    }
+
+    /**
+     * Generates an OSC 22 escape sequence to reset the terminal mouse pointer
+     * shape to the terminal's default cursor.
+     * <p>
+     * Format: {@code \033]22;\033\\}
+     *
+     * @return the OSC 22 reset escape sequence
+     */
+    public static String resetMouseCursor() {
+        return ESC + "]22;" + ESC + "\\";
     }
 
     /**

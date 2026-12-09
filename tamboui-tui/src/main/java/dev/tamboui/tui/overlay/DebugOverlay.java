@@ -8,6 +8,7 @@ import java.time.Duration;
 
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.Line;
@@ -181,8 +182,9 @@ public final class DebugOverlay {
 
         Rect overlayArea = new Rect(x, y, width, height);
 
-        // Clear the area first
+        // Clear the area first and occlude underlying cursor regions
         frame.renderWidget(Clear.INSTANCE, overlayArea);
+        frame.setMouseCursor(overlayArea, MouseCursor.DEFAULT);
 
         // Build content
         double runtime = computeRuntimeSeconds();

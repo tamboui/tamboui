@@ -120,6 +120,18 @@ class TuiConfigTest {
     }
 
     @Test
+    @DisplayName("mouseCursors defaults to true and can be disabled via builder")
+    void mouseCursorsDefaultsToTrueAndCanBeDisabled() {
+        assertThat(TuiConfig.defaults().mouseCursors()).isTrue();
+        assertThat(TuiConfig.builder().build().mouseCursors()).isTrue();
+
+        TuiConfig disabled = TuiConfig.builder().mouseCursors(false).build();
+        assertThat(disabled.mouseCursors()).isFalse();
+        assertThat(disabled.toBuilder().build().mouseCursors()).isFalse();
+        assertThat(disabled).isNotEqualTo(TuiConfig.builder().mouseCursors(true).build());
+    }
+
+    @Test
     @DisplayName("ticksEnabled returns false when noTick() is used")
     void ticksEnabledFalseWhenNoTick() {
         TuiConfig config = TuiConfig.builder().noTick().build();

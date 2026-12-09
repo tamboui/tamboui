@@ -10,11 +10,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import dev.tamboui.buffer.Buffer;
 import dev.tamboui.layout.Position;
 import dev.tamboui.layout.Rect;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.StyledAreaRegistry;
 import dev.tamboui.style.Tags;
 import dev.tamboui.widget.RawOutputCapable;
@@ -35,6 +37,7 @@ public final class Frame {
     private final Deque<String> contextKeyStack = new ArrayDeque<>();
     private boolean hadRawOutput;
     private List<Rect> rawOutputAreas;
+    private List<MouseCursorRegions.Region> mouseCursorRegions;
 
     Frame(Buffer buffer, OutputStream rawOutput) {
         this.buffer = buffer;
@@ -168,6 +171,52 @@ public final class Frame {
     public void clearCursor() {
         this.cursorPosition = null;
         this.cursorVisible = false;
+    }
+
+    /**
+     * Registers a mouse pointer cursor shape for the given rectangular area.
+     * <p>
+     * Regions are recorded in painter's order: when regions overlap, the last
+     * registered region containing the pointer position wins. Empty areas are
+     * ignored.
+     *
+     * @param area   the area to associate with the cursor shape (must not be null)
+     * @param cursor the mouse cursor shape to display over {@code area} (must not be null)
+     * @throws NullPointerException if {@code area} or {@code cursor} is null
+     */
+    public void setMouseCursor(Rect area, MouseCursor cursor) {
+        Objects.requireNonNull(area, "area must not be null");
+        Objects.requireNonNull(cursor, "cursor must not be null");
+        if (area.isEmpty()) {
+            return;
+        }
+        if (mouseCursorRegions == null) {
+            mouseCursorRegions = new ArrayList<>();
+        }
+        mouseCursorRegions.add(new MouseCursorRegions.Region(area, cursor));
+    }
+
+    /**
+     * Returns the mouse cursor registered for the given cell coordinates, if any.
+     * <p>
+     * Regions are checked in reverse painter's order so the topmost registered
+     * region containing {@code (x, y)} takes precedence.
+     *
+     * @param x the 0-based column coordinate
+     * @param y the 0-based row coordinate
+     * @return the mouse cursor at {@code (x, y)}, or empty if no region covers it
+     */
+    public Optional<MouseCursor> mouseCursorAt(int x, int y) {
+        return MouseCursorRegions.cursorAt(mouseCursorRegions, x, y);
+    }
+
+    /**
+     * Returns an immutable snapshot of the mouse cursor regions registered in this frame.
+     *
+     * @return the registered cursor regions (never null)
+     */
+    MouseCursorRegions mouseCursorRegions() {
+        return MouseCursorRegions.copyOf(mouseCursorRegions);
     }
 
     /**

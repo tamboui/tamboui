@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import dev.tamboui.buffer.DiffResult;
 import dev.tamboui.layout.Position;
 import dev.tamboui.layout.Size;
+import dev.tamboui.style.MouseCursor;
 
 /**
  * Backend interface for terminal operations.
@@ -473,6 +474,37 @@ public interface Backend extends AutoCloseable {
      */
     default void restoreWindowTitle() throws IOException {
         writeRaw(AnsiStringBuilder.restoreWindowTitle());
+    }
+
+    /**
+     * Sets the mouse pointer cursor shape on the terminal.
+     * <p>
+     * Uses the OSC 22 escape sequence ({@code ESC]22;<name> ST}). Terminals that
+     * do not support OSC 22 safely ignore the sequence. Passing {@code null}
+     * delegates to {@link #resetMouseCursor()}.
+     *
+     * @param cursor the mouse cursor shape to set, or {@code null} to reset
+     * @throws IOException if the operation fails
+     * @see MouseCursor
+     */
+    default void setMouseCursor(MouseCursor cursor) throws IOException {
+        if (cursor == null) {
+            resetMouseCursor();
+        } else {
+            writeRaw(AnsiStringBuilder.mouseCursor(cursor));
+        }
+    }
+
+    /**
+     * Resets the mouse pointer cursor shape to the terminal's default cursor.
+     * <p>
+     * Uses the OSC 22 reset escape sequence ({@code ESC]22; ST}). Terminals that
+     * do not support OSC 22 safely ignore the sequence.
+     *
+     * @throws IOException if the operation fails
+     */
+    default void resetMouseCursor() throws IOException {
+        writeRaw(AnsiStringBuilder.resetMouseCursor());
     }
 
     /**
