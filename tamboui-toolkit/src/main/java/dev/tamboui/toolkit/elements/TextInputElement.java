@@ -10,6 +10,7 @@ import java.util.Map;
 
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.toolkit.element.RenderContext;
@@ -330,6 +331,11 @@ public final class TextInputElement extends StyledElement<TextInputElement> {
         }
         // A key the input does not use goes to a handler set with onKeyEvent or on
         return super.handleKeyEvent(event, focused);
+    }
+
+    @Override
+    protected MouseCursor defaultMouseCursor() {
+        return MouseCursor.TEXT;
     }
 
     @Override

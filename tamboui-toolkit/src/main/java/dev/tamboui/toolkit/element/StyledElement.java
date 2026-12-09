@@ -21,6 +21,7 @@ import dev.tamboui.css.cascade.PseudoClassState;
 import dev.tamboui.layout.Constraint;
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.Style;
 import dev.tamboui.style.StylePropertyResolver;
 import dev.tamboui.terminal.Frame;
@@ -56,6 +57,8 @@ public abstract class StyledElement<T extends StyledElement<T>> implements Eleme
 
     /** The inline style applied to this element. */
     protected Style style = Style.EMPTY;
+    /** The explicit mouse cursor shape for this element, or null to use CSS or element default. */
+    protected MouseCursor mouseCursor;
     /** The layout constraint for this element. */
     protected Constraint layoutConstraint;
     /** The unique identifier for this element. */
@@ -352,6 +355,79 @@ public abstract class StyledElement<T extends StyledElement<T>> implements Eleme
         return style;
     }
 
+    /**
+     * Sets the mouse pointer cursor shape displayed when hovering this element
+     * in terminals supporting OSC 22.
+     * <p>
+     * Takes precedence over CSS {@code cursor} rules and any element default.
+     * Pass {@code null} to clear an explicit cursor and fall back to CSS or the
+     * element's default.
+     *
+     * @param cursor the mouse cursor shape, or {@code null} to unset
+     * @return this element for chaining
+     */
+    public T mouseCursor(MouseCursor cursor) {
+        this.mouseCursor = cursor;
+        return self();
+    }
+
+    /**
+     * Returns the explicitly configured mouse cursor shape, if any.
+     *
+     * @return the explicit mouse cursor, or {@code null} if not explicitly set
+     */
+    public MouseCursor mouseCursor() {
+        return mouseCursor;
+    }
+
+    /**
+     * Returns the default mouse cursor shape for this element when neither an
+     * explicit cursor nor a CSS {@code cursor} property is configured.
+     *
+     * @return the default mouse cursor, or {@code null} to fall through to enclosing regions
+     */
+    protected MouseCursor defaultMouseCursor() {
+        return null;
+    }
+
+    /**
+     * Resolves the effective mouse cursor with priority: explicit &gt; CSS &gt; default.
+     *
+     * @param cssResolver the resolved CSS style for this element, may be null
+     * @return the effective mouse cursor, or {@code null} if none applies
+     */
+    protected final MouseCursor resolveEffectiveMouseCursor(CssStyleResolver cssResolver) {
+        if (this.mouseCursor != null) {
+            return this.mouseCursor;
+        }
+        if (cssResolver != null) {
+            Optional<MouseCursor> cssCursor = cssResolver.cursor();
+            if (cssCursor.isPresent()) {
+                return cssCursor.get();
+            }
+        }
+        return defaultMouseCursor();
+    }
+
+    /**
+     * Registers this element's resolved mouse cursor on the frame prior to
+     * rendering content (painter's order).
+     * <p>
+     * Subclasses that paint into a sub-rectangle of {@code area} (such as a
+     * centered dialog) may override this method to suppress registration over the
+     * outer area and instead register on their painted bounds in
+     * {@link #renderContent(Frame, Rect, RenderContext)}.
+     *
+     * @param frame  the frame being rendered
+     * @param area   the area allocated to this element
+     * @param cursor the resolved mouse cursor, or {@code null} if none applies
+     */
+    protected void registerMouseCursor(Frame frame, Rect area, MouseCursor cursor) {
+        if (cursor != null) {
+            frame.setMouseCursor(area, cursor);
+        }
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // Render template method
     // ═══════════════════════════════════════════════════════════════
@@ -398,6 +474,9 @@ public abstract class StyledElement<T extends StyledElement<T>> implements Eleme
         } else {
             effectiveStyle = style;
         }
+
+        MouseCursor effectiveMouseCursor = resolveEffectiveMouseCursor(cssResolver);
+        registerMouseCursor(frame, area, effectiveMouseCursor);
 
         if (context instanceof DefaultRenderContext) {
             DefaultRenderContext ctx = (DefaultRenderContext) context;

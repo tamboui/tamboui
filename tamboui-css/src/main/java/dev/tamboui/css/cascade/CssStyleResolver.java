@@ -20,6 +20,7 @@ import dev.tamboui.layout.Margin;
 import dev.tamboui.layout.Padding;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.Modifier;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.Overflow;
 import dev.tamboui.style.PropertyDefinition;
 import dev.tamboui.style.PropertyRegistry;
@@ -223,6 +224,15 @@ public final class CssStyleResolver implements StylePropertyResolver {
      */
     public Optional<Integer> spacing() {
         return get(StandardProperties.SPACING);
+    }
+
+    /**
+     * Returns the mouse pointer cursor shape, if set.
+     *
+     * @return the mouse cursor shape
+     */
+    public Optional<MouseCursor> cursor() {
+        return get(StandardProperties.CURSOR);
     }
 
     /**
@@ -627,6 +637,16 @@ public final class CssStyleResolver implements StylePropertyResolver {
          */
         public Builder heightConstraint(Constraint constraint) {
             return set(StandardProperties.HEIGHT, constraint);
+        }
+
+        /**
+         * Sets the mouse pointer cursor shape.
+         *
+         * @param cursor the mouse cursor shape
+         * @return this builder
+         */
+        public Builder cursor(MouseCursor cursor) {
+            return set(StandardProperties.CURSOR, cursor);
         }
 
         /**

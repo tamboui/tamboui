@@ -564,6 +564,10 @@ Panel {
 |`width`
 |fit, fill
 |`width: fit;`
+
+|`cursor`
+|Standard CSS cursor names (`default`, `pointer`, `text`, `crosshair`, `grab`, `col-resize`, `row-resize`, `wait`, etc.)
+|`cursor: pointer;` `cursor: col-resize;`
 |===
 
 ==== Layout Properties

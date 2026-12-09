@@ -220,7 +220,7 @@ public final class Terminal<B extends Backend> implements AutoCloseable {
                 previousFrameHadRawOutput = frame.hadRawOutput();
                 previousRawOutputAreas = frame.rawOutputAreas();
 
-                return new CompletedFrame(previousBuffer, area);
+                return new CompletedFrame(previousBuffer, area, frame.mouseCursorRegions());
             } catch (IOException e) {
                 throw new RuntimeIOException("Failed to draw frame: " + e.getMessage(), e);
             }

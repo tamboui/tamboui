@@ -19,6 +19,7 @@ import dev.tamboui.layout.Flex;
 import dev.tamboui.layout.Layout;
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
@@ -393,8 +394,15 @@ public final class DialogElement extends ContainerElement<DialogElement> {
         int y = (area.height() - dialogHeight) / 2;
         Rect dialogArea = new Rect(area.x() + x, area.y() + y, dialogWidth, dialogHeight);
 
-        // Clear the dialog area first
+        // Get CSS resolver for property resolution
+        CssStyleResolver cssResolver = context.resolveStyle(this).orElse(null);
+
+        // Clear the dialog area first and register cursor on the centered dialog bounds
         frame.renderWidget(Clear.INSTANCE, dialogArea);
+        MouseCursor effectiveCursor = resolveEffectiveMouseCursor(cssResolver);
+        if (effectiveCursor != null) {
+            frame.setMouseCursor(dialogArea, effectiveCursor);
+        }
 
         // Build the block
         Block.Builder blockBuilder = Block.builder()
@@ -421,9 +429,6 @@ public final class DialogElement extends ContainerElement<DialogElement> {
         if (innerArea.isEmpty() || children.isEmpty()) {
             return;
         }
-
-        // Get CSS resolver for property resolution
-        CssStyleResolver cssResolver = context.resolveStyle(this).orElse(null);
 
         // Resolve direction: programmatic > CSS > VERTICAL
         Direction effectiveDirection = this.direction;
@@ -487,6 +492,16 @@ public final class DialogElement extends ContainerElement<DialogElement> {
         for (int i = 0; i < children.size() && i < areas.size(); i++) {
             context.renderChild(children.get(i), frame, areas.get(i));
         }
+    }
+
+    @Override
+    protected MouseCursor defaultMouseCursor() {
+        return MouseCursor.DEFAULT;
+    }
+
+    @Override
+    protected void registerMouseCursor(Frame frame, Rect area, MouseCursor cursor) {
+        // Registered on the centered dialogArea inside renderContent() instead of the full outer area
     }
 
     private int calculateWidth(Rect area) {

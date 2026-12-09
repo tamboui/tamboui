@@ -25,9 +25,11 @@ import dev.tamboui.error.TamboUIException;
 import dev.tamboui.layout.Rect;
 import dev.tamboui.layout.Size;
 import dev.tamboui.style.Color;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Backend;
 import dev.tamboui.terminal.BackendFactory;
+import dev.tamboui.terminal.CompletedFrame;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.terminal.KeyboardProtocol;
 import dev.tamboui.terminal.Terminal;
@@ -80,6 +82,7 @@ public final class TuiRunner implements AutoCloseable {
     private final AtomicBoolean running;
     private final AtomicBoolean cleanedUp;
     private final AtomicBoolean windowTitleSet = new AtomicBoolean(false);
+    private final AtomicBoolean mouseCursorModified = new AtomicBoolean(false);
     private final boolean keyboardProtocolEnabled;
     private final ScheduledExecutorService scheduler;
     private final boolean schedulerOwned;
@@ -96,6 +99,11 @@ public final class TuiRunner implements AutoCloseable {
     private final TerminalInputReader inputReader;
     private final DebugOverlay debugOverlay;
     private final List<PostRenderProcessor> postRenderProcessors;
+    private CompletedFrame lastCompletedFrame;
+    private int lastMouseX = -1;
+    private int lastMouseY = -1;
+    private boolean hasMousePosition;
+    private MouseCursor activeMouseCursor;
     private volatile RenderError lastError;
     private volatile boolean inErrorState;
     private volatile int errorScroll;
@@ -300,6 +308,15 @@ public final class TuiRunner implements AutoCloseable {
                         continue;
                     }
 
+                    // Track pointer position for mouse cursor region hit-testing
+                    boolean isMouseEvent = event instanceof MouseEvent;
+                    if (isMouseEvent) {
+                        MouseEvent mouseEvent = (MouseEvent) event;
+                        lastMouseX = mouseEvent.x();
+                        lastMouseY = mouseEvent.y();
+                        hasMousePosition = true;
+                    }
+
                     // Handle debug overlay toggle
                     if (config.bindings().matches(event, Actions.TOGGLE_DEBUG_OVERLAY)) {
                         debugOverlay.toggle();
@@ -316,6 +333,8 @@ public final class TuiRunner implements AutoCloseable {
                     }
                     if (shouldRedraw && running.get() && !inErrorState) {
                         safeRender(wrappedRenderer);
+                    } else if (isMouseEvent && running.get() && !inErrorState) {
+                        updateMouseCursor();
                     }
                 }
             }
@@ -328,9 +347,48 @@ public final class TuiRunner implements AutoCloseable {
     private void safeRender(Renderer renderer) {
         RenderThread.checkRenderThread();
         try {
-            terminal.draw(renderer::render);
+            lastCompletedFrame = terminal.draw(renderer::render);
+            updateMouseCursor();
         } catch (Throwable t) {
             handleRenderError(t);
+        }
+    }
+
+    /**
+     * Resolves and applies the mouse pointer cursor shape for the current frame.
+     * <p>
+     * Theory of operation: when mouse capture and mouse cursor support are both
+     * enabled, hit-tests the latest completed frame at the last known pointer
+     * coordinates (or checks for a uniform full-frame cursor before any mouse
+     * event has arrived). Emits an OSC 22 update and flushes only when the
+     * resolved shape differs from {@link #activeMouseCursor}, ensuring zero
+     * output when unchanged.
+     */
+    private void updateMouseCursor() {
+        if (!config.mouseCapture() || !config.mouseCursors() || lastCompletedFrame == null) {
+            return;
+        }
+        MouseCursor desired = hasMousePosition
+                ? lastCompletedFrame.mouseCursorAt(lastMouseX, lastMouseY).orElse(null)
+                : lastCompletedFrame.uniformMouseCursor().orElse(null);
+        if (desired == activeMouseCursor) {
+            return;
+        }
+        try {
+            if (desired == null) {
+                backend.resetMouseCursor();
+            } else {
+                mouseCursorModified.set(true);
+                backend.setMouseCursor(desired);
+            }
+            backend.flush();
+            activeMouseCursor = desired;
+        } catch (UnsupportedOperationException ignored) {
+            // Backend does not support raw output; degrade silently
+        } catch (IOException e) {
+            if (!inErrorState) {
+                handleRenderError(new RuntimeIOException("Failed to update mouse cursor: " + e.getMessage(), e));
+            }
         }
     }
 
@@ -418,7 +476,7 @@ public final class TuiRunner implements AutoCloseable {
 
         RenderThread.checkRenderThread();
         try {
-            terminal.draw(frame -> {
+            lastCompletedFrame = terminal.draw(frame -> {
                 Rect area = frame.area();
                 Buffer buffer = frame.buffer();
 
@@ -465,6 +523,7 @@ public final class TuiRunner implements AutoCloseable {
                     buffer.setLine(inner.left(), inner.top() + i, line);
                 }
             });
+            updateMouseCursor();
         } catch (TamboUIException e) {
             // Failed to render error display - write to error output
             errorOutput.println("Failed to render error display: " + e.getMessage());
@@ -810,6 +869,14 @@ public final class TuiRunner implements AutoCloseable {
             if (config.bracketedPaste()) {
                 backend.disableBracketedPaste();
             }
+            if (mouseCursorModified.get()) {
+                try {
+                    backend.resetMouseCursor();
+                    backend.flush();
+                } catch (UnsupportedOperationException ignored) {
+                    // Backend does not support raw output
+                }
+            }
             if (config.mouseCapture()) {
                 backend.disableMouseCapture();
             }
@@ -971,6 +1038,36 @@ public final class TuiRunner implements AutoCloseable {
          */
         public Builder mouseCapture(boolean mouseCapture) {
             this.configBuilder.mouseCapture(mouseCapture);
+            return this;
+        }
+
+        /**
+         * Sets whether to capture bare mouse motion (hover) events.
+         * <p>
+         * Has effect only when {@link #mouseCapture(boolean)} is also enabled.
+         * Required for mouse cursor shapes to update while hovering without a
+         * button held.
+         *
+         * @param mouseMotion true to enable mouse motion (hover) capture
+         * @return this builder
+         */
+        public Builder mouseMotion(boolean mouseMotion) {
+            this.configBuilder.mouseMotion(mouseMotion);
+            return this;
+        }
+
+        /**
+         * Sets whether to emit OSC 22 mouse cursor shape updates for registered
+         * cursor regions.
+         * <p>
+         * Enabled by default; takes effect when {@link #mouseCapture(boolean)} is
+         * also enabled.
+         *
+         * @param mouseCursors true to enable mouse cursor shape updates
+         * @return this builder
+         */
+        public Builder mouseCursors(boolean mouseCursors) {
+            this.configBuilder.mouseCursors(mouseCursors);
             return this;
         }
 

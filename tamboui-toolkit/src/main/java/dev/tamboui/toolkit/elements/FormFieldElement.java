@@ -10,6 +10,7 @@ import java.util.List;
 
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.toolkit.element.RenderContext;
@@ -976,6 +977,14 @@ public final class FormFieldElement extends StyledElement<FormFieldElement> {
         Rect selectArea = new Rect(area.x(), y, area.width(), 1);
 
         frame.renderStatefulWidget(select, selectArea, state);
+    }
+
+    @Override
+    protected MouseCursor defaultMouseCursor() {
+        if (fieldType == FieldType.TEXT || fieldType == FieldType.TEXT_AREA) {
+            return MouseCursor.TEXT;
+        }
+        return MouseCursor.POINTER;
     }
 
     private void renderError(Frame frame, Rect area, Style style) {

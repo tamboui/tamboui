@@ -39,6 +39,7 @@ public final class TuiConfig {
     private final boolean hideCursor;
     private final boolean mouseCapture;
     private final boolean mouseMotion;
+    private final boolean mouseCursors;
     private final boolean bracketedPaste;
     private final Duration pollTimeout;
     private final Duration tickRate;
@@ -193,11 +194,63 @@ public final class TuiConfig {
             ClassLoader backendClassLoader,
             KeyboardProtocol keyboardProtocol
     ) {
+        this(rawMode, alternateScreen, hideCursor, mouseCapture, mouseMotion, true, bracketedPaste, pollTimeout,
+                tickRate, resizeGracePeriod, shutdownHook, bindings, errorHandler, errorOutput, fpsOverlayEnabled,
+                postRenderProcessors, backend, scheduler, backendClassLoader, keyboardProtocol);
+    }
+
+    /**
+     * Creates a new TUI configuration with all options including mouse cursor shape support.
+     *
+     * @param rawMode whether to enable raw terminal mode
+     * @param alternateScreen whether to use the alternate screen buffer
+     * @param hideCursor whether to hide the cursor
+     * @param mouseCapture whether to capture mouse events
+     * @param mouseMotion whether to also capture bare mouse motion (hover) events
+     * @param mouseCursors whether to emit OSC 22 mouse cursor shape updates
+     * @param bracketedPaste whether to enable bracketed paste mode
+     * @param pollTimeout timeout for polling events
+     * @param tickRate interval between tick events, or null to disable
+     * @param resizeGracePeriod grace period for resize events, or null to disable
+     * @param shutdownHook whether to register a JVM shutdown hook
+     * @param bindings the key/mouse bindings for semantic actions
+     * @param errorHandler the handler for render errors
+     * @param errorOutput the output stream for error logging
+     * @param fpsOverlayEnabled whether to show the FPS overlay
+     * @param postRenderProcessors list of post-render processors
+     * @param backend the backend to use (optional)
+     * @param scheduler external scheduler to use, or null to create an internal one
+     * @param backendClassLoader classloader used exclusively for backend discovery, or null for the default
+     * @param keyboardProtocol keyboard protocol mode
+     */
+    public TuiConfig(
+            boolean rawMode,
+            boolean alternateScreen,
+            boolean hideCursor,
+            boolean mouseCapture,
+            boolean mouseMotion,
+            boolean mouseCursors,
+            boolean bracketedPaste,
+            Duration pollTimeout,
+            Duration tickRate,
+            Duration resizeGracePeriod,
+            boolean shutdownHook,
+            Bindings bindings,
+            RenderErrorHandler errorHandler,
+            PrintStream errorOutput,
+            boolean fpsOverlayEnabled,
+            List<PostRenderProcessor> postRenderProcessors,
+            Backend backend,
+            ScheduledExecutorService scheduler,
+            ClassLoader backendClassLoader,
+            KeyboardProtocol keyboardProtocol
+    ) {
         this.rawMode = rawMode;
         this.alternateScreen = alternateScreen;
         this.hideCursor = hideCursor;
         this.mouseCapture = mouseCapture;
         this.mouseMotion = mouseMotion;
+        this.mouseCursors = mouseCursors;
         this.bracketedPaste = bracketedPaste;
         this.pollTimeout = pollTimeout;
         this.tickRate = tickRate;
@@ -323,6 +376,19 @@ public final class TuiConfig {
      */
     public boolean mouseMotion() {
         return mouseMotion;
+    }
+
+    /**
+     * Returns whether component-specific mouse cursor shape updates (OSC 22) are enabled.
+     * <p>
+     * Enabled by default; takes effect when {@link #mouseCapture()} is also enabled.
+     * For hover cursor changes without a button held, {@link #mouseMotion()} should
+     * also be enabled.
+     *
+     * @return true if mouse cursor shape updates are enabled
+     */
+    public boolean mouseCursors() {
+        return mouseCursors;
     }
 
     /**
@@ -490,6 +556,7 @@ public final class TuiConfig {
         b.hideCursor = hideCursor;
         b.mouseCapture = mouseCapture;
         b.mouseMotion = mouseMotion;
+        b.mouseCursors = mouseCursors;
         b.bracketedPaste = bracketedPaste;
         b.pollTimeout = pollTimeout;
         b.tickRate = tickRate;
@@ -521,6 +588,7 @@ public final class TuiConfig {
                 && hideCursor == that.hideCursor
                 && mouseCapture == that.mouseCapture
                 && mouseMotion == that.mouseMotion
+                && mouseCursors == that.mouseCursors
                 && bracketedPaste == that.bracketedPaste
                 && pollTimeout.equals(that.pollTimeout)
                 && (tickRate != null ? tickRate.equals(that.tickRate) : that.tickRate == null)
@@ -538,6 +606,7 @@ public final class TuiConfig {
         result = 31 * result + Boolean.hashCode(hideCursor);
         result = 31 * result + Boolean.hashCode(mouseCapture);
         result = 31 * result + Boolean.hashCode(mouseMotion);
+        result = 31 * result + Boolean.hashCode(mouseCursors);
         result = 31 * result + Boolean.hashCode(bracketedPaste);
         result = 31 * result + pollTimeout.hashCode();
         result = 31 * result + (tickRate != null ? tickRate.hashCode() : 0);
@@ -552,12 +621,13 @@ public final class TuiConfig {
     @Override
     public String toString() {
         return String.format(
-                "TuiConfig[rawMode=%s, alternateScreen=%s, hideCursor=%s, mouseCapture=%s, mouseMotion=%s, pollTimeout=%s, tickRate=%s, resizeGracePeriod=%s, shutdownHook=%s, bindings=%s, fpsOverlayEnabled=%s, keyboardProtocol=%s]",
+                "TuiConfig[rawMode=%s, alternateScreen=%s, hideCursor=%s, mouseCapture=%s, mouseMotion=%s, mouseCursors=%s, pollTimeout=%s, tickRate=%s, resizeGracePeriod=%s, shutdownHook=%s, bindings=%s, fpsOverlayEnabled=%s, keyboardProtocol=%s]",
                 rawMode,
                 alternateScreen,
                 hideCursor,
                 mouseCapture,
                 mouseMotion,
+                mouseCursors,
                 pollTimeout,
                 tickRate,
                 resizeGracePeriod,
@@ -577,6 +647,7 @@ public final class TuiConfig {
         private boolean hideCursor = true;
         private boolean mouseCapture = false;
         private boolean mouseMotion = false;
+        private boolean mouseCursors = true;
         private boolean bracketedPaste = false;
         private Duration pollTimeout = Duration.ofMillis(DEFAULT_POLL_TIMEOUT);
         private Duration tickRate = Duration.ofMillis(DEFAULT_POLL_TIMEOUT);
@@ -693,6 +764,22 @@ public final class TuiConfig {
          */
         public Builder mouseMotion(boolean mouseMotion) {
             this.mouseMotion = mouseMotion;
+            return this;
+        }
+
+        /**
+         * Sets whether to emit OSC 22 mouse cursor shape updates for registered
+         * cursor regions.
+         * <p>
+         * Enabled by default; takes effect only when {@link #mouseCapture(boolean)}
+         * is also enabled. Set to {@code false} to suppress all OSC 22 sequences
+         * globally even when components register cursor shapes.
+         *
+         * @param mouseCursors true to enable mouse cursor shape updates
+         * @return this builder
+         */
+        public Builder mouseCursors(boolean mouseCursors) {
+            this.mouseCursors = mouseCursors;
             return this;
         }
 
@@ -883,6 +970,7 @@ public final class TuiConfig {
                     hideCursor,
                     mouseCapture,
                     mouseMotion,
+                    mouseCursors,
                     bracketedPaste,
                     pollTimeout,
                     tickRate,

@@ -546,6 +546,35 @@ public final class ToolkitRunner implements AutoCloseable {
         }
 
         /**
+         * Enables or disables bare mouse motion (hover) capture.
+         * <p>
+         * Has effect only when {@link #mouseCapture(boolean)} is also enabled.
+         * Required for mouse cursor shapes to update while hovering without a
+         * button held.
+         *
+         * @param mouseMotion true to capture mouse motion (hover) events
+         * @return this builder
+         */
+        public Builder mouseMotion(boolean mouseMotion) {
+            this.config = config.toBuilder().mouseMotion(mouseMotion).build();
+            return this;
+        }
+
+        /**
+         * Enables or disables OSC 22 mouse cursor shape updates for elements.
+         * <p>
+         * Enabled by default; takes effect when {@link #mouseCapture(boolean)} is
+         * also enabled.
+         *
+         * @param mouseCursors true to enable mouse cursor shape updates
+         * @return this builder
+         */
+        public Builder mouseCursors(boolean mouseCursors) {
+            this.config = config.toBuilder().mouseCursors(mouseCursors).build();
+            return this;
+        }
+
+        /**
          * Sets the tick interval for animations.
          *
          * @param tickRate the tick interval

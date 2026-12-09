@@ -47,6 +47,7 @@ import dev.tamboui.layout.PaddingConverter;
  *   <li>{@code flex}, {@code direction}, {@code spacing} - layout properties</li>
  *   <li>{@code width}, {@code height} - size constraints</li>
  *   <li>{@code text-align} - text alignment</li>
+ *   <li>{@code cursor} - mouse pointer cursor shape (OSC 22)</li>
  * </ul>
  */
 public final class StandardProperties {
@@ -83,6 +84,8 @@ public final class StandardProperties {
     public static final String NAME_WIDTH = "width";
     /** Property name for element height constraint. */
     public static final String NAME_HEIGHT = "height";
+    /** Property name for mouse pointer cursor shape. */
+    public static final String NAME_CURSOR = "cursor";
 
     // ═══════════════════════════════════════════════════════════════
     // Inheritable properties
@@ -200,6 +203,15 @@ public final class StandardProperties {
                     .defaultValue(Overflow.CLIP)
                     .build();
 
+    /**
+     * The {@code cursor} property for the mouse pointer cursor shape (OSC 22).
+     * This property is NOT inheritable: parent-to-child fallback is handled
+     * geometrically in painter's order without overriding child defaults, while
+     * explicit {@code cursor: inherit} remains supported.
+     */
+    public static final PropertyDefinition<MouseCursor> CURSOR =
+            PropertyDefinition.of(NAME_CURSOR, MouseCursorConverter.INSTANCE);
+
     // ═══════════════════════════════════════════════════════════════
     // Registry lookup
     // ═══════════════════════════════════════════════════════════════
@@ -220,6 +232,7 @@ public final class StandardProperties {
         register(WIDTH);
         register(HEIGHT);
         register(TEXT_OVERFLOW);
+        register(CURSOR);
     }
 
     private static void register(PropertyDefinition<?> property) {

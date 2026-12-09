@@ -9,9 +9,11 @@ import org.junit.jupiter.api.Test;
 
 import dev.tamboui.style.Color;
 import dev.tamboui.style.Hyperlink;
+import dev.tamboui.style.MouseCursor;
 import dev.tamboui.style.Style;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AnsiStringBuilderTest {
 
@@ -158,6 +160,23 @@ class AnsiStringBuilderTest {
     @DisplayName("restoreWindowTitle sequence")
     void restoreWindowTitleSequence() {
         assertThat(AnsiStringBuilder.restoreWindowTitle()).isEqualTo("\u001b[23;2t");
+    }
+
+    @Test
+    @DisplayName("mouseCursor sequence uses OSC 22 with CSS cursor name")
+    void mouseCursorSequence() {
+        assertThat(AnsiStringBuilder.mouseCursor(MouseCursor.POINTER))
+                .isEqualTo("\u001b]22;pointer\u001b\\");
+        assertThat(AnsiStringBuilder.mouseCursor(MouseCursor.COL_RESIZE))
+                .isEqualTo("\u001b]22;col-resize\u001b\\");
+        assertThatThrownBy(() -> AnsiStringBuilder.mouseCursor(null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    @DisplayName("resetMouseCursor sequence uses empty OSC 22 payload")
+    void resetMouseCursorSequence() {
+        assertThat(AnsiStringBuilder.resetMouseCursor()).isEqualTo("\u001b]22;\u001b\\");
     }
 
 }
