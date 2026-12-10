@@ -5,13 +5,17 @@
 package dev.tamboui.toolkit.event;
 
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.tamboui.buffer.Buffer;
 import dev.tamboui.layout.Rect;
+import dev.tamboui.terminal.Frame;
 import dev.tamboui.toolkit.AbstractElementTest;
+import dev.tamboui.toolkit.element.DefaultRenderContext;
 import dev.tamboui.toolkit.element.Element;
 import dev.tamboui.toolkit.element.ElementRegistry;
 import dev.tamboui.toolkit.elements.FormFieldElement;
@@ -19,11 +23,17 @@ import dev.tamboui.toolkit.elements.TextAreaElement;
 import dev.tamboui.toolkit.focus.FocusManager;
 import dev.tamboui.tui.event.KeyCode;
 import dev.tamboui.tui.event.KeyEvent;
+import dev.tamboui.tui.event.MouseButton;
+import dev.tamboui.tui.event.MouseEvent;
 import dev.tamboui.widgets.form.SelectFieldState;
 import dev.tamboui.widgets.input.TextAreaState;
 import dev.tamboui.widgets.input.TextInputState;
 
+import static dev.tamboui.toolkit.Toolkit.column;
 import static dev.tamboui.toolkit.Toolkit.formField;
+import static dev.tamboui.toolkit.Toolkit.panel;
+import static dev.tamboui.toolkit.Toolkit.row;
+import static dev.tamboui.toolkit.Toolkit.text;
 import static dev.tamboui.toolkit.Toolkit.textArea;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -265,5 +275,40 @@ class EventRouterTest extends AbstractElementTest {
         assertThat(result).isEqualTo(EventResult.HANDLED);
         assertThat(focusManager.focusedId()).isEqualTo("next");
         assertThat(state.text()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("clicking a focusable child with a mouse press handler inside nested containers both focuses it and invokes its handler")
+    void clickFocusableChildWithPressHandlerInsideContainerFocusesAndHandles() {
+        DefaultRenderContext context = new DefaultRenderContext(focusManager, router);
+        AtomicInteger clicks = new AtomicInteger();
+
+        Element root = column(
+                row(
+                        panel(text("First")).id("first").focusable().length(15),
+                        panel(text("Second")).id("second").focusable()
+                                .onMouseEvent(event -> {
+                                    if (event.isClick()) {
+                                        clicks.incrementAndGet();
+                                        return EventResult.HANDLED;
+                                    }
+                                    return EventResult.UNHANDLED;
+                                })
+                                .length(15)
+                ).length(3)
+        );
+
+        Rect area = Rect.of(30, 3);
+        Frame frame = Frame.forTesting(Buffer.empty(area));
+        root.render(frame, area, context);
+        context.registerElement(root, area);
+
+        focusManager.setFocus("first");
+
+        EventResult result = router.route(MouseEvent.press(MouseButton.LEFT, 20, 1));
+
+        assertThat(result).isEqualTo(EventResult.HANDLED);
+        assertThat(focusManager.focusedId()).isEqualTo("second");
+        assertThat(clicks.get()).isEqualTo(1);
     }
 }

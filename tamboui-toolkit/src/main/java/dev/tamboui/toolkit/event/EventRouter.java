@@ -402,6 +402,27 @@ public final class EventRouter implements AutoCloseable {
         // Handle new press - route every button to element handlers, but keep the side effects
         // (click-to-focus, drag start, clear-focus-on-outside-click) left-button-only.
         if (event.kind() == MouseEventKind.PRESS) {
+            // Focus the topmost focusable element at the click position first, before
+            // container handleMouseEvent() forwarding can consume the press and
+            // short-circuit the loop below.
+            Element focusedTarget = null;
+            if (event.isLeftButton()) {
+                for (int i = elements.size() - 1; i >= 0; i--) {
+                    Element element = elements.get(i);
+                    Rect area = getArea(element);
+                    if (area != null && area.contains(event.x(), event.y())
+                            && element.isFocusable() && element.id() != null) {
+                        String prevFocus = focusManager.focusedId();
+                        focusManager.setFocus(element.id());
+                        focusedTarget = element;
+                        if (!element.id().equals(prevFocus) && FocusChangeEvent.enabled()) {
+                            FocusChangeEvent.commit(routeId, prevFocus, element.id(), "click to focus");
+                        }
+                        break;
+                    }
+                }
+            }
+
             // Find element at position (reverse order for z-ordering)
             for (int i = elements.size() - 1; i >= 0; i--) {
                 Element element = elements.get(i);
@@ -409,19 +430,6 @@ public final class EventRouter implements AutoCloseable {
                 if (area != null && area.contains(event.x(), event.y())) {
                     if (CandidateEvent.enabled()) {
                         CandidateEvent.commit(routeId, element.id(), elementTypeOf(element), "mouse_press", "hit", "at (" + event.x() + "," + event.y() + ")");
-                    }
-
-                    // Focus the element first (before potential drag)
-                    boolean wasFocused = false;
-                    if (event.isLeftButton() && element.isFocusable() && element.id() != null) {
-                        String prevFocus = focusManager.focusedId();
-                        focusManager.setFocus(element.id());
-                        wasFocused = true;
-                        if (!element.id().equals(prevFocus)) {
-                            if (FocusChangeEvent.enabled()) {
-                                FocusChangeEvent.commit(routeId, prevFocus, element.id(), "click to focus");
-                            }
-                        }
                     }
 
                     // Check if draggable
@@ -453,9 +461,9 @@ public final class EventRouter implements AutoCloseable {
                         }
                     }
 
-                    // Only stop here if we actually did something (focused or had handlers)
+                    // Only stop here if this element was the click-focused target
                     // Otherwise continue to check elements underneath
-                    if (wasFocused) {
+                    if (element == focusedTarget) {
                         if (CandidateEvent.enabled()) {
                             CandidateEvent.commit(routeId, element.id(), elementTypeOf(element), "mouse_press", "handled", "click focused element");
                         }
@@ -463,6 +471,10 @@ public final class EventRouter implements AutoCloseable {
                     }
                     // Continue checking other elements - this one didn't handle the click
                 }
+            }
+
+            if (focusedTarget != null) {
+                return EventResult.HANDLED;
             }
 
             // Clicked outside all elements - clear focus (left button only)
