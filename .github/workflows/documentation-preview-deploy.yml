@@ -23,7 +23,7 @@ jobs:
     steps:
       - name: Find open pull request
         id: pull-request
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const run = context.payload.workflow_run;
@@ -53,7 +53,7 @@ jobs:
           persist-credentials: false
       - name: Check pull request state
         id: pull-request
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const pull = await github.rest.pulls.get({
@@ -81,7 +81,7 @@ jobs:
           wait-for-pages-deployment: true
       - name: Add preview link to pull request
         if: steps.pull-request.outputs.open == 'true'
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.preview-url }}
         with:
