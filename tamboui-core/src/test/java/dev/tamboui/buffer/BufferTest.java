@@ -67,6 +67,19 @@ class BufferTest {
     }
 
     @Test
+    @DisplayName("Buffer setString gives a coloured circle emoji two cells")
+    void setStringColouredCircleEmojiIsWide() {
+        Buffer buffer = Buffer.empty(new Rect(0, 0, 10, 1));
+        buffer.setString(0, 0, "🟡 ok", Style.EMPTY);
+
+        assertThat(buffer.get(0, 0).symbol()).isEqualTo("🟡");
+        assertThat(buffer.get(1, 0).isContinuation()).isTrue();
+        assertThat(buffer.get(2, 0).symbol()).isEqualTo(" ");
+        assertThat(buffer.get(3, 0).symbol()).isEqualTo("o");
+        assertThat(buffer.get(4, 0).symbol()).isEqualTo("k");
+    }
+
+    @Test
     @DisplayName("Buffer setString replaces C0 control characters with space")
     void setStringControlCharsReplacedWithSpace() {
         Buffer buffer = Buffer.empty(new Rect(0, 0, 10, 1));

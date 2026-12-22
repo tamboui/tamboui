@@ -38,6 +38,8 @@ public final class CharWidth {
             0x1F300, // Miscellaneous Symbols and Pictographs
             0x1F600, // Emoticons
             0x1F680, // Transport and Map Symbols
+            0x1F7E0, // Geometric Shapes Extended: large coloured circles and squares
+            0x1F7F0, // Geometric Shapes Extended: heavy equals sign
             0x1F900, // Supplemental Symbols and Pictographs
             0x1FA00, // Chess Symbols
             0x1FA70, // Symbols and Pictographs Extended-A
@@ -45,7 +47,7 @@ public final class CharWidth {
     };
     private static final int[] SUPPLEMENTARY_WIDE_ENDS = {
             0x1F02F, 0x1F0FF, 0x1F1DF, 0x1F1FF, 0x1F2FF,
-            0x1F5FF, 0x1F64F, 0x1F6FF, 0x1F9FF, 0x1FA6F,
+            0x1F5FF, 0x1F64F, 0x1F6FF, 0x1F7EB, 0x1F7F0, 0x1F9FF, 0x1FA6F,
             0x1FAFF, 0x2FA1F,
     };
 
