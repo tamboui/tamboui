@@ -14,10 +14,62 @@ import org.junit.jupiter.api.Test;
 
 import dev.tamboui.terminal.KeyboardProtocol;
 import dev.tamboui.terminal.TestBackend;
+import dev.tamboui.tui.event.KeyEvent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class KittyKeyboardLifecycleTest {
+
+    @Test
+    void fullChecksActiveFlagsAndReplaysInputAcrossBothQueries() throws Exception {
+        TestBackend backend = scripted("a\033[?0u\033[?1cb\033[?31u\033[?1c");
+        TuiConfig config = TuiConfig.builder().backend(backend)
+                .keyboardProtocol(KeyboardProtocol.FULL).keyboardProtocolNegotiate(true).build();
+        try (TuiRunner runner = TuiRunner.create(config.toBuilder().build())) {
+            assertThat(runner.reportsKeyReleases()).isTrue();
+            assertThat(runner.keyboardFlags()).isEqualTo(31);
+            assertThat(((KeyEvent) runner.pollEvent(Duration.ofSeconds(1))).codePoint()).isEqualTo((int) 'a');
+            assertThat(((KeyEvent) runner.pollEvent(Duration.ofSeconds(1))).codePoint()).isEqualTo((int) 'b');
+        }
+        assertThat(backend.rawOutput()).containsSubsequence("\033[?u", "\033[>31u", "\033[?u", "\033[<u");
+    }
+
+    @Test
+    void noReportMeansNoPushOrPop() throws Exception {
+        TestBackend backend = scripted("\033[?1c");
+        try (TuiRunner runner = TuiRunner.create(TuiConfig.builder().backend(backend)
+                .keyboardProtocolNegotiate(true).build())) {
+            assertThat(runner.reportsKeyReleases()).isFalse();
+        }
+        assertThat(backend.rawOutput()).doesNotContain("\033[>5u", "\033[<u");
+    }
+
+    @Test
+    void inlineUsesTheConfirmedFlagsNotTheParentOrRequest() {
+        TestBackend backend = scripted("\033[?31u\033[?1c\033[?5u\033[?1c");
+        InlineTuiConfig config = InlineTuiConfig.builder(3)
+                .keyboardProtocol(KeyboardProtocol.FULL).keyboardProtocolNegotiate(true).build();
+        try (InlineTuiRunner runner = InlineTuiRunner.create(backend, config.toBuilder().build())) {
+            assertThat(runner.keyboardFlags()).isEqualTo(5);
+            assertThat(runner.reportsKeyReleases()).isFalse();
+        }
+    }
+
+    private static TestBackend scripted(String input) {
+        return new TestBackend(80, 24) {
+            private int index;
+
+            @Override
+            public int read(int timeoutMs) throws IOException {
+                return index < input.length() ? input.charAt(index++) : super.read(timeoutMs);
+            }
+
+            @Override
+            public int peek(int timeoutMs) throws IOException {
+                return index < input.length() ? input.charAt(index) : super.peek(timeoutMs);
+            }
+        };
+    }
 
     @Test
     @DisplayName("TuiRunner with AUTO protocol pushes flags 5 on startup and pops on close")

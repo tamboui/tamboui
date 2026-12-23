@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit;
  * Constants, escape-sequence builders and optional terminal-side detection for the Kitty keyboard
  * protocol (progressive keyboard enhancements).
  * <p>
- * TamboUI pushes keyboard enhancement flags unconditionally on startup via
+ * By default TamboUI pushes keyboard enhancement flags unconditionally on startup via
  * {@link Backend#enableKeyboardProtocol(KeyboardProtocol)} and pops them on shutdown via
  * {@link Backend#disableKeyboardProtocol()}. Terminals that do not implement the protocol ignore
  * both sequences; terminals that do implement it preserve any flags set by a parent process

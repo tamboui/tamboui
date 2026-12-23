@@ -53,6 +53,7 @@ public final class TuiConfig {
     private final ScheduledExecutorService scheduler;
     private final ClassLoader backendClassLoader;
     private final KeyboardProtocol keyboardProtocol;
+    private final boolean keyboardProtocolNegotiate;
 
     /**
      * Creates a new TUI configuration with the specified options.
@@ -193,6 +194,33 @@ public final class TuiConfig {
             ClassLoader backendClassLoader,
             KeyboardProtocol keyboardProtocol
     ) {
+        this(rawMode, alternateScreen, hideCursor, mouseCapture, mouseMotion, bracketedPaste, pollTimeout, tickRate,
+                resizeGracePeriod, shutdownHook, bindings, errorHandler, errorOutput, fpsOverlayEnabled,
+                postRenderProcessors, backend, scheduler, backendClassLoader, keyboardProtocol, null);
+    }
+
+    private TuiConfig(
+            boolean rawMode,
+            boolean alternateScreen,
+            boolean hideCursor,
+            boolean mouseCapture,
+            boolean mouseMotion,
+            boolean bracketedPaste,
+            Duration pollTimeout,
+            Duration tickRate,
+            Duration resizeGracePeriod,
+            boolean shutdownHook,
+            Bindings bindings,
+            RenderErrorHandler errorHandler,
+            PrintStream errorOutput,
+            boolean fpsOverlayEnabled,
+            List<PostRenderProcessor> postRenderProcessors,
+            Backend backend,
+            ScheduledExecutorService scheduler,
+            ClassLoader backendClassLoader,
+            KeyboardProtocol keyboardProtocol,
+            Builder options
+    ) {
         this.rawMode = rawMode;
         this.alternateScreen = alternateScreen;
         this.hideCursor = hideCursor;
@@ -214,6 +242,7 @@ public final class TuiConfig {
         this.scheduler = scheduler;
         this.backendClassLoader = backendClassLoader;
         this.keyboardProtocol = keyboardProtocol != null ? keyboardProtocol : KeyboardProtocol.AUTO;
+        this.keyboardProtocolNegotiate = options != null && options.keyboardProtocolNegotiate;
     }
 
     /**
@@ -477,6 +506,14 @@ public final class TuiConfig {
     }
 
     /**
+     * Returns whether the runner should negotiate Kitty keyboard flags.
+     * @return true for opt-in negotiation
+     */
+    public boolean keyboardProtocolNegotiate() {
+        return keyboardProtocolNegotiate;
+    }
+
+    /**
      * Returns a builder pre-populated with this config's values.
      * <p>
      * This is useful for creating a modified copy of an existing config.
@@ -504,6 +541,7 @@ public final class TuiConfig {
         b.scheduler = scheduler;
         b.backendClassLoader = backendClassLoader;
         b.keyboardProtocol = keyboardProtocol;
+        b.keyboardProtocolNegotiate = keyboardProtocolNegotiate;
         return b;
     }
 
@@ -528,7 +566,8 @@ public final class TuiConfig {
                 && bindings.equals(that.bindings)
                 && fpsOverlayEnabled == that.fpsOverlayEnabled
                 && Objects.equals(backend, that.backend)
-                && keyboardProtocol == that.keyboardProtocol;
+                && keyboardProtocol == that.keyboardProtocol
+                && keyboardProtocolNegotiate == that.keyboardProtocolNegotiate;
     }
 
     @Override
@@ -546,6 +585,7 @@ public final class TuiConfig {
         result = 31 * result + Boolean.hashCode(fpsOverlayEnabled);
         result = 31 * result + Objects.hashCode(backend);
         result = 31 * result + keyboardProtocol.hashCode();
+        result = 31 * result + Boolean.hashCode(keyboardProtocolNegotiate);
         return result;
     }
 
@@ -591,6 +631,7 @@ public final class TuiConfig {
         private ScheduledExecutorService scheduler;
         private ClassLoader backendClassLoader;
         private KeyboardProtocol keyboardProtocol = KeyboardProtocol.AUTO;
+        private boolean keyboardProtocolNegotiate;
 
         private Builder() {
         }
@@ -872,6 +913,17 @@ public final class TuiConfig {
         }
 
         /**
+         * Queries Kitty support before pushing flags and checks the active flags afterwards.
+         * Disabled by default. LEGACY never sends a query.
+         * @param negotiate whether to negotiate the keyboard protocol
+         * @return this builder
+         */
+        public Builder keyboardProtocolNegotiate(boolean negotiate) {
+            this.keyboardProtocolNegotiate = negotiate;
+            return this;
+        }
+
+        /**
          * Builds the configuration.
          *
          * @return the constructed TuiConfig
@@ -896,7 +948,7 @@ public final class TuiConfig {
                     backend,
                     scheduler,
                     backendClassLoader,
-                    keyboardProtocol
+                    keyboardProtocol, this
             );
         }
     }

@@ -8,7 +8,7 @@ package dev.tamboui.terminal;
  * Keyboard enhancement protocol mode for terminal input.
  * <p>
  * Controls which Kitty keyboard protocol flags (progressive keyboard enhancements) are pushed to
- * the terminal on startup. TamboUI does not negotiate with the terminal: it pushes the flags
+ * the terminal on startup. Unless the runner opts into negotiation, TamboUI pushes the flags
  * unconditionally and pops them on shutdown. Terminals that do not implement the protocol ignore
  * both sequences; terminals that do implement it preserve any flags set by a parent process (shell
  * integration, wrapping TUI, tmux) via the protocol's wire-level stack.

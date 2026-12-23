@@ -30,7 +30,9 @@ import dev.tamboui.terminal.Backend;
 import dev.tamboui.terminal.BackendFactory;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.terminal.KeyboardProtocol;
+import dev.tamboui.terminal.KittyKeyboardSupport;
 import dev.tamboui.terminal.Terminal;
+import dev.tamboui.terminal.TerminalProbe;
 import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
 import dev.tamboui.tui.bindings.ActionHandler;
@@ -81,6 +83,7 @@ public final class TuiRunner implements AutoCloseable {
     private final AtomicBoolean cleanedUp;
     private final AtomicBoolean windowTitleSet = new AtomicBoolean(false);
     private final boolean keyboardProtocolEnabled;
+    private final int keyboardFlags;
     private final ScheduledExecutorService scheduler;
     private final boolean schedulerOwned;
     private final ScheduledFuture<?> schedulerTask;
@@ -101,11 +104,12 @@ public final class TuiRunner implements AutoCloseable {
     private volatile int errorScroll;
 
     private TuiRunner(Backend backend, Terminal<Backend> terminal, TuiConfig config,
-                      boolean keyboardProtocolEnabled) {
+                      boolean keyboardProtocolEnabled, TerminalProbe input) {
         this.backend = backend;
         this.terminal = terminal;
         this.config = config;
         this.keyboardProtocolEnabled = keyboardProtocolEnabled;
+        this.keyboardFlags = config.keyboardProtocolNegotiate() ? input.keyboardFlags() : -1;
         this.eventQueue = new LinkedBlockingQueue<>();
         this.running = new AtomicBoolean(true);
         this.cleanedUp = new AtomicBoolean(false);
@@ -155,7 +159,7 @@ public final class TuiRunner implements AutoCloseable {
         }
 
         // Create and start the input reader thread
-        this.inputReader = new TerminalInputReader(backend, eventQueue, config.bindings(), running, config.pollTimeout());
+        this.inputReader = new TerminalInputReader(input, eventQueue, config.bindings(), running, config.pollTimeout());
         this.inputReader.start();
 
         // Create debug overlay
@@ -202,6 +206,7 @@ public final class TuiRunner implements AutoCloseable {
                 ? BackendFactory.recordIfEnabled(config.backend())
                 : BackendFactory.create(config.backendClassLoader());
 
+        TerminalProbe input = new TerminalProbe(backend);
         boolean keyboardProtocolEnabled = false;
         try {
             if (config.rawMode()) {
@@ -210,7 +215,7 @@ public final class TuiRunner implements AutoCloseable {
             if (config.alternateScreen()) {
                 backend.enterAlternateScreen();
             }
-            keyboardProtocolEnabled = backend.enableKeyboardProtocol(config.keyboardProtocol());
+            keyboardProtocolEnabled = input.enableKeyboardProtocol(config.keyboardProtocol(), config.keyboardProtocolNegotiate());
             if (config.hideCursor()) {
                 backend.hideCursor();
             }
@@ -222,7 +227,7 @@ public final class TuiRunner implements AutoCloseable {
             }
 
             Terminal<Backend> terminal = new Terminal<>(backend);
-            return new TuiRunner(backend, terminal, config, keyboardProtocolEnabled);
+            return new TuiRunner(backend, terminal, config, keyboardProtocolEnabled, input);
         } catch (Exception e) {
             if (keyboardProtocolEnabled) {
                 try {
@@ -562,6 +567,22 @@ public final class TuiRunner implements AutoCloseable {
      */
     public boolean isRunning() {
         return running.get();
+    }
+
+    /**
+     * Returns the active flags reported by the terminal, not the requested flags.
+     * @return Kitty keyboard flags, or -1 if unavailable
+     */
+    public int keyboardFlags() {
+        return keyboardFlags;
+    }
+
+    /**
+     * Checks the negotiated event type flag.
+     * @return true if the terminal confirmed key release reporting
+     */
+    public boolean reportsKeyReleases() {
+        return keyboardFlags >= 0 && (keyboardFlags & KittyKeyboardSupport.REPORT_EVENT_TYPES) != 0;
     }
 
     /**
@@ -983,6 +1004,16 @@ public final class TuiRunner implements AutoCloseable {
          */
         public Builder keyboardProtocol(KeyboardProtocol keyboardProtocol) {
             this.configBuilder.keyboardProtocol(keyboardProtocol);
+            return this;
+        }
+
+        /**
+         * Enables opt-in Kitty keyboard negotiation.
+         * @param negotiate whether to query the terminal
+         * @return this builder
+         */
+        public Builder keyboardProtocolNegotiate(boolean negotiate) {
+            this.configBuilder.keyboardProtocolNegotiate(negotiate);
             return this;
         }
 

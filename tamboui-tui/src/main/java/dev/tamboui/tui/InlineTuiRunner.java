@@ -24,6 +24,8 @@ import dev.tamboui.layout.Size;
 import dev.tamboui.terminal.Backend;
 import dev.tamboui.terminal.BackendFactory;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.terminal.KittyKeyboardSupport;
+import dev.tamboui.terminal.TerminalProbe;
 import dev.tamboui.text.Text;
 import dev.tamboui.tui.event.Event;
 import dev.tamboui.tui.event.ResizeEvent;
@@ -76,6 +78,7 @@ public final class InlineTuiRunner implements AutoCloseable {
     private final AtomicBoolean cleanedUp;
     private final AtomicBoolean windowTitleSet = new AtomicBoolean(false);
     private final boolean keyboardProtocolEnabled;
+    private final int keyboardFlags;
     private final ScheduledExecutorService scheduler;
     private final boolean schedulerOwned;
     private final ScheduledFuture<?> schedulerTask;
@@ -87,11 +90,12 @@ public final class InlineTuiRunner implements AutoCloseable {
     private final TerminalInputReader inputReader;
 
     private InlineTuiRunner(Backend backend, InlineViewport viewport, InlineTuiConfig config,
-                            boolean keyboardProtocolEnabled) {
+                            boolean keyboardProtocolEnabled, TerminalProbe input) {
         this.backend = backend;
         this.viewport = viewport;
         this.config = config;
         this.keyboardProtocolEnabled = keyboardProtocolEnabled;
+        this.keyboardFlags = config.keyboardProtocolNegotiate() ? input.keyboardFlags() : -1;
         this.eventQueue = new LinkedBlockingQueue<>();
         this.running = new AtomicBoolean(true);
         this.cleanedUp = new AtomicBoolean(false);
@@ -127,7 +131,7 @@ public final class InlineTuiRunner implements AutoCloseable {
         }
 
         // Create and start the input reader thread
-        this.inputReader = new TerminalInputReader(backend, eventQueue, config.bindings(), running, config.pollTimeout());
+        this.inputReader = new TerminalInputReader(input, eventQueue, config.bindings(), running, config.pollTimeout());
         this.inputReader.start();
 
         // Register shutdown hook
@@ -175,12 +179,13 @@ public final class InlineTuiRunner implements AutoCloseable {
      */
     public static InlineTuiRunner create(Backend backend, InlineTuiConfig config) {
         InlineDisplay display;
+        TerminalProbe input = new TerminalProbe(backend);
         boolean keyboardProtocolEnabled = false;
 
         try {
             // Enable raw mode for key events
             backend.enableRawMode();
-            keyboardProtocolEnabled = backend.enableKeyboardProtocol(config.keyboardProtocol());
+            keyboardProtocolEnabled = input.enableKeyboardProtocol(config.keyboardProtocol(), config.keyboardProtocolNegotiate());
             if (config.bracketedPaste()) {
                 backend.enableBracketedPaste();
             }
@@ -192,7 +197,7 @@ public final class InlineTuiRunner implements AutoCloseable {
             }
 
             InlineViewport viewport = new InlineViewport(display);
-            return new InlineTuiRunner(backend, viewport, config, keyboardProtocolEnabled);
+            return new InlineTuiRunner(backend, viewport, config, keyboardProtocolEnabled, input);
         } catch (IOException e) {
             closeQuietly(backend, keyboardProtocolEnabled);
             throw new RuntimeIOException("Failed to create inline runner: " + e.getMessage(), e);
@@ -395,6 +400,22 @@ public final class InlineTuiRunner implements AutoCloseable {
      */
     public boolean isRunning() {
         return running.get();
+    }
+
+    /**
+     * Returns the active flags reported by the terminal, not the requested flags.
+     * @return Kitty keyboard flags, or -1 if unavailable
+     */
+    public int keyboardFlags() {
+        return keyboardFlags;
+    }
+
+    /**
+     * Checks the negotiated event type flag.
+     * @return true if the terminal confirmed key release reporting
+     */
+    public boolean reportsKeyReleases() {
+        return keyboardFlags >= 0 && (keyboardFlags & KittyKeyboardSupport.REPORT_EVENT_TYPES) != 0;
     }
 
     /**

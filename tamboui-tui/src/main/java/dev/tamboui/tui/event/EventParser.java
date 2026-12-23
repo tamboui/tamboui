@@ -11,6 +11,7 @@ import java.util.OptionalInt;
 import java.util.concurrent.locks.LockSupport;
 
 import dev.tamboui.terminal.Backend;
+import dev.tamboui.terminal.TerminalInput;
 import dev.tamboui.tui.bindings.BindingSets;
 import dev.tamboui.tui.bindings.Bindings;
 
@@ -54,6 +55,19 @@ public final class EventParser {
      * @throws IOException  if an I/O error occurs
      */
     public static Event readEvent(Backend backend, int timeout, Bindings bindings) throws IOException {
+        return readEvent((TerminalInput) backend, timeout, bindings);
+    }
+
+    /**
+     * Parses input including any typeahead saved by a startup probe.
+     *
+     * @param backend terminal input
+     * @param timeout initial read timeout in milliseconds
+     * @param bindings event bindings
+     * @return the parsed event, or null on timeout
+     * @throws IOException if reading fails
+     */
+    public static Event readEvent(TerminalInput backend, int timeout, Bindings bindings) throws IOException {
         int c = backend.read(timeout);
 
         if (c == -2) {
@@ -68,7 +82,7 @@ public final class EventParser {
         return parseInput(c, backend, bindings);
     }
 
-    private static Event parseInput(int c, Backend backend, Bindings bindings) throws IOException {
+    private static Event parseInput(int c, TerminalInput backend, Bindings bindings) throws IOException {
         if (c == ESC) {
             return parseEscapeSequence(backend, bindings);
         }
@@ -127,7 +141,7 @@ public final class EventParser {
         return KeyEvent.ofKey(event.code(), modifiers, bindings);
     }
 
-    private static Event parseEscapeSequence(Backend backend, Bindings bindings) throws IOException {
+    private static Event parseEscapeSequence(TerminalInput backend, Bindings bindings) throws IOException {
         int next = backend.peek(PEEK_TIMEOUT);
 
         if (next == -2 || next == -1) {
@@ -173,7 +187,7 @@ public final class EventParser {
         return KeyEvent.ofKey(KeyCode.UNKNOWN, bindings);
     }
 
-    private static Event parseCSI(Backend backend, Bindings bindings) throws IOException {
+    private static Event parseCSI(TerminalInput backend, Bindings bindings) throws IOException {
         int c = backend.read(PEEK_TIMEOUT);
         if (c == -2 || c == -1) {
             return KeyEvent.ofKey(KeyCode.UNKNOWN, bindings);
@@ -256,7 +270,7 @@ public final class EventParser {
         return parseCSIWithParams(sb.toString(), terminator, backend, bindings);
     }
 
-    private static Event parseCSIWithParams(String params, int terminator, Backend backend, Bindings bindings) throws IOException {
+    private static Event parseCSIWithParams(String params, int terminator, TerminalInput backend, Bindings bindings) throws IOException {
         // Bracketed paste start: ESC[200~
         if (terminator == '~' && "200".equals(params)) {
             return readPasteContent(backend);
@@ -643,7 +657,7 @@ public final class EventParser {
         return new ParsedModifiers(modifiers, kind, capsLock, numLock);
     }
 
-    private static Event readPasteContent(Backend backend) throws IOException {
+    private static Event readPasteContent(TerminalInput backend) throws IOException {
         StringBuilder sb = new StringBuilder();
         while (true) {
             if (Thread.currentThread().isInterrupted()) {
@@ -886,7 +900,7 @@ public final class EventParser {
         }
     }
 
-    private static Event parseLinuxConsoleFunctionKey(Backend backend, Bindings bindings) throws IOException {
+    private static Event parseLinuxConsoleFunctionKey(TerminalInput backend, Bindings bindings) throws IOException {
         // The Linux console sends F1-F5 as the double-bracket form ESC [ [ A to ESC [ [ E.
         switch (backend.read(PEEK_TIMEOUT)) {
             case 'A':
@@ -904,7 +918,7 @@ public final class EventParser {
         }
     }
 
-    private static Event parseSS3(Backend backend, Bindings bindings) throws IOException {
+    private static Event parseSS3(TerminalInput backend, Bindings bindings) throws IOException {
         // SS3 sequences (typically function keys on some terminals). Konsole puts the modifier
         // between SS3 and the final byte: ESC O 2 P is Shift+F1, as ESC [ 1 ; 2 P is elsewhere.
         StringBuilder modifier = new StringBuilder();
@@ -923,7 +937,7 @@ public final class EventParser {
         return KeyEvent.ofKey(cursorOrFunctionKey(c), mods, bindings);
     }
 
-    private static Event parseMouseSGR(Backend backend, Bindings bindings) throws IOException {
+    private static Event parseMouseSGR(TerminalInput backend, Bindings bindings) throws IOException {
         // SGR mouse format: ESC [ < Cb ; Cx ; Cy M/m
         // where Cb is button code, Cx is column, Cy is row
         // M = press/drag, m = release
@@ -941,7 +955,7 @@ public final class EventParser {
         return KeyEvent.ofKey(KeyCode.UNKNOWN);
     }
 
-    private static Event parseMouseX10(Backend backend, Bindings bindings) throws IOException {
+    private static Event parseMouseX10(TerminalInput backend, Bindings bindings) throws IOException {
         // X10 mouse format: ESC [ M Cb Cx Cy, three bytes offset by 32, with 1-based coordinates.
         // Terminals without SGR mouse support report this way, such as GNU screen 4 and the Linux console.
         int cb = backend.read(PEEK_TIMEOUT);
