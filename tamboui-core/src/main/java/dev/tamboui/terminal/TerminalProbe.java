@@ -74,6 +74,39 @@ public final class TerminalProbe implements TerminalInput {
         collect(timeoutMs);
     }
 
+    /**
+     * Checks for Kitty support before pushing flags. The default path doesn't query anything.
+     * @param protocol requested keyboard mode
+     * @param negotiate whether to check support
+     * @return true if the caller must pop the protocol during cleanup
+     * @throws IOException if terminal I/O fails
+     */
+    public boolean enableKeyboardProtocol(KeyboardProtocol protocol, boolean negotiate) throws IOException {
+        if (!negotiate || protocol == KeyboardProtocol.LEGACY) {
+            return backend.enableKeyboardProtocol(protocol);
+        }
+        query(200);
+        if (keyboardFlags < 0 || !backend.enableKeyboardProtocol(protocol)) {
+            return false;
+        }
+        // The first reply describes the parent's flags, not what the terminal accepted.
+        try {
+            keyboardFlags = -1;
+            fenced = false;
+            backend.writeRaw(KittyKeyboardSupport.querySequence() + CSI + "c");
+            backend.flush();
+            collect(200);
+            return true;
+        } catch (IOException | RuntimeException failure) {
+            try {
+                backend.disableKeyboardProtocol();
+            } catch (IOException | RuntimeException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
+    }
+
     private void collect(int timeoutMs) throws IOException {
         long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
         StringBuilder input = new StringBuilder();

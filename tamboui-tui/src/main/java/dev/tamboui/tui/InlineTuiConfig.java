@@ -46,10 +46,12 @@ public final class InlineTuiConfig {
     private final Bindings bindings;
     private final ScheduledExecutorService scheduler;
     private final KeyboardProtocol keyboardProtocol;
+    private final boolean keyboardProtocolNegotiate;
 
     private InlineTuiConfig(int height, Duration tickRate, Duration pollTimeout,
                             boolean clearOnClose, boolean bracketedPaste, Bindings bindings,
-                            ScheduledExecutorService scheduler, KeyboardProtocol keyboardProtocol) {
+                            ScheduledExecutorService scheduler, KeyboardProtocol keyboardProtocol,
+                            boolean keyboardProtocolNegotiate) {
         this.height = height;
         this.tickRate = tickRate;
         this.pollTimeout = pollTimeout;
@@ -58,6 +60,7 @@ public final class InlineTuiConfig {
         this.bindings = bindings;
         this.scheduler = scheduler;
         this.keyboardProtocol = keyboardProtocol != null ? keyboardProtocol : KeyboardProtocol.AUTO;
+        this.keyboardProtocolNegotiate = keyboardProtocolNegotiate;
     }
 
     /**
@@ -83,7 +86,7 @@ public final class InlineTuiConfig {
                 false,
                 BindingSets.defaults(),
                 null,
-                KeyboardProtocol.AUTO
+                KeyboardProtocol.AUTO, false
         );
     }
 
@@ -170,6 +173,14 @@ public final class InlineTuiConfig {
     }
 
     /**
+     * Returns whether the runner should negotiate Kitty keyboard flags.
+     * @return true for opt-in negotiation
+     */
+    public boolean keyboardProtocolNegotiate() {
+        return keyboardProtocolNegotiate;
+    }
+
+    /**
      * Returns the externally-managed scheduler, or null if the runner should create its own.
      * <p>
      * When an external scheduler is provided, the runner will NOT shut it down on close -
@@ -197,14 +208,15 @@ public final class InlineTuiConfig {
         b.bindings = bindings;
         b.scheduler = scheduler;
         b.keyboardProtocol = keyboardProtocol;
+        b.keyboardProtocolNegotiate = keyboardProtocolNegotiate;
         return b;
     }
 
     @Override
     public String toString() {
         return String.format(
-                "InlineTuiConfig[height=%d, tickRate=%s, pollTimeout=%s, clearOnClose=%s, keyboardProtocol=%s]",
-                height, tickRate, pollTimeout, clearOnClose, keyboardProtocol);
+                "InlineTuiConfig[height=%d, tickRate=%s, pollTimeout=%s, clearOnClose=%s, keyboardProtocol=%s, keyboardProtocolNegotiate=%s]",
+                height, tickRate, pollTimeout, clearOnClose, keyboardProtocol, keyboardProtocolNegotiate);
     }
 
     /**
@@ -219,6 +231,7 @@ public final class InlineTuiConfig {
         private Bindings bindings = BindingSets.defaults();
         private ScheduledExecutorService scheduler;
         private KeyboardProtocol keyboardProtocol = KeyboardProtocol.AUTO;
+        private boolean keyboardProtocolNegotiate;
 
         private Builder(int height) {
             if (height <= 0) {
@@ -337,12 +350,23 @@ public final class InlineTuiConfig {
         }
 
         /**
+         * Queries Kitty support before pushing flags and checks the active flags afterwards.
+         * Disabled by default. LEGACY never sends a query.
+         * @param negotiate whether to negotiate the keyboard protocol
+         * @return this builder
+         */
+        public Builder keyboardProtocolNegotiate(boolean negotiate) {
+            this.keyboardProtocolNegotiate = negotiate;
+            return this;
+        }
+
+        /**
          * Builds the configuration.
          *
          * @return a new InlineTuiConfig
          */
         public InlineTuiConfig build() {
-            return new InlineTuiConfig(height, tickRate, pollTimeout, clearOnClose, bracketedPaste, bindings, scheduler, keyboardProtocol);
+            return new InlineTuiConfig(height, tickRate, pollTimeout, clearOnClose, bracketedPaste, bindings, scheduler, keyboardProtocol, keyboardProtocolNegotiate);
         }
     }
 }
