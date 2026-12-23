@@ -7,8 +7,10 @@ package dev.tamboui.image.protocol;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.Deflater;
 
 import dev.tamboui.buffer.Buffer;
 import dev.tamboui.error.RuntimeIOException;
@@ -30,8 +32,8 @@ import dev.tamboui.layout.Rect;
  * </pre>
  *
  * <h2>Animation and memory</h2>
- * Frames are transmitted as raw RGB ({@code f=24}) rather than PNG, so there is
- * no per-frame compression cost. Each instance reuses one image id and one
+ * Frames use RGB or RGBA with fast zlib compression when it saves bandwidth.
+ * Each instance reuses one image id and one
  * placement id, so re-transmitting replaces the previous frame instead of
  * leaving it stored in the terminal; without this a stream of frames makes the
  * terminal accumulate one image per frame. Separate instances get separate ids,
@@ -42,7 +44,9 @@ import dev.tamboui.layout.Rect;
 public final class KittyProtocol implements ImageProtocol {
 
     private static final String APC = "\033_G";  // Application Program Command + 'G' for graphics
-    private static final String ST = "\033\\";    // String Terminator
+    private static final byte[] ST = "\033\\".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] MORE = (APC + "m=1;").getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] LAST = (APC + "m=0;").getBytes(StandardCharsets.US_ASCII);
     private static final int CHUNK_SIZE = 4096;   // Maximum chunk size for transmission
     private static final int PLACEMENT_ID = 1;
     private static final AtomicInteger NEXT_IMAGE_ID = new AtomicInteger(1);
@@ -69,32 +73,65 @@ public final class KittyProtocol implements ImageProtocol {
         String cursorMove = String.format("\033[%d;%dH", area.y() + 1, area.x() + 1);
         rawOutput.write(cursorMove.getBytes(StandardCharsets.US_ASCII));
 
-        // Transmit raw RGB (no PNG compression) and reuse a stable image/placement
-        // id so each frame replaces the previous one. The image arrives at its own
-        // size because this protocol handles its own scaling.
-        String base64Data = Base64.getEncoder().encodeToString(toRgb(image));
-        sendChunked(rawOutput, base64Data, image.width(), image.height(), area.width(), area.height());
-
+        boolean alpha = hasTransparency(image);
+        byte[] raw = pixels(image, alpha);
+        byte[] payload = compress(raw);
+        String header = APC + "a=T,f=" + (alpha ? 32 : 24) + ",t=d,s=" + image.width()
+                + ",v=" + image.height() + ",i=" + imageId + ",p=" + PLACEMENT_ID
+                + ",q=2,C=1,c=" + area.width() + ",r=" + area.height()
+                + (payload == raw ? "" : ",o=z");
+        sendChunked(rawOutput, header, Base64.getEncoder().encode(payload));
         rawOutput.flush();
     }
 
-    /**
-     * Packs the image into tightly-packed 24-bit RGB, row-major, for {@code f=24}.
-     */
-    private static byte[] toRgb(ImageData image) {
-        int width = image.width();
-        int height = image.height();
-        byte[] rgb = new byte[width * height * 3];
-        int i = 0;
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int pixel = image.pixelAt(x, y);
-                rgb[i++] = (byte) ImageData.red(pixel);
-                rgb[i++] = (byte) ImageData.green(pixel);
-                rgb[i++] = (byte) ImageData.blue(pixel);
+    private static boolean hasTransparency(ImageData image) {
+        for (int y = 0; y < image.height(); y++) {
+            for (int x = 0; x < image.width(); x++) {
+                if (ImageData.alpha(image.pixelAt(x, y)) != 255) {
+                    return true;
+                }
             }
         }
-        return rgb;
+        return false;
+    }
+
+    private static byte[] pixels(ImageData image, boolean alpha) {
+        byte[] data = new byte[image.width() * image.height() * (alpha ? 4 : 3)];
+        int i = 0;
+        for (int y = 0; y < image.height(); y++) {
+            for (int x = 0; x < image.width(); x++) {
+                int pixel = image.pixelAt(x, y);
+                data[i++] = (byte) ImageData.red(pixel);
+                data[i++] = (byte) ImageData.green(pixel);
+                data[i++] = (byte) ImageData.blue(pixel);
+                if (alpha) {
+                    data[i++] = (byte) ImageData.alpha(pixel);
+                }
+            }
+        }
+        return data;
+    }
+
+    private static byte[] compress(byte[] raw) {
+        if (raw.length < 4096) {
+            return raw;
+        }
+        // Stop early on noisy images rather than spending a frame compressing them.
+        int limit = raw.length / 2;
+        byte[] compressed = new byte[Math.min(64 * 1024, limit)];
+        Deflater zlib = new Deflater(Deflater.BEST_SPEED);
+        try {
+            zlib.setInput(raw);
+            zlib.finish();
+            int size = zlib.deflate(compressed);
+            if (!zlib.finished() && size < limit && zlib.getBytesRead() > size * 2L) {
+                compressed = Arrays.copyOf(compressed, limit);
+                size += zlib.deflate(compressed, size, limit - size);
+            }
+            return zlib.finished() ? Arrays.copyOf(compressed, size) : raw;
+        } finally {
+            zlib.end();
+        }
     }
 
     @Override
@@ -123,48 +160,17 @@ public final class KittyProtocol implements ImageProtocol {
         return TerminalImageProtocol.KITTY;
     }
 
-    /**
-     * Sends image data using chunked transmission.
-     * <p>
-     * For large images, the data must be split into chunks of at most 4096 bytes.
-     */
-    private void sendChunked(OutputStream out, String base64Data, int pixelWidth, int pixelHeight,
-            int cols, int rows) throws IOException {
-        int offset = 0;
-        int length = base64Data.length();
-        boolean first = true;
-
-        while (offset < length) {
-            int chunkEnd = Math.min(offset + CHUNK_SIZE, length);
-            String chunk = base64Data.substring(offset, chunkEnd);
-            boolean more = chunkEnd < length;
-
-            StringBuilder cmd = new StringBuilder();
-            cmd.append(APC);
-
-            if (first) {
-                // First chunk carries all control parameters:
-                // a=T: transmit and display
-                // f=24: format = raw RGB (no compression)
-                // t=d: transmission = direct (embedded in escape code)
-                // s=w,v=h: pixel dimensions, required for raw formats
-                // i,p: stable image and placement ids so each frame replaces the last
-                // q=2: quiet mode — suppress terminal OK/error responses on stdin
-                // c=cols,r=rows: display size in cells
-                // m=0/1: more chunks follow
-                cmd.append(String.format("a=T,f=24,t=d,s=%d,v=%d,i=%d,p=%d,q=2,c=%d,r=%d,m=%d;",
-                    pixelWidth, pixelHeight, imageId, PLACEMENT_ID, cols, rows, more ? 1 : 0));
-                first = false;
+    private static void sendChunked(OutputStream out, String header, byte[] data) throws IOException {
+        for (int offset = 0; offset < data.length; offset += CHUNK_SIZE) {
+            int length = Math.min(CHUNK_SIZE, data.length - offset);
+            boolean more = offset + length < data.length;
+            if (offset == 0) {
+                out.write((header + (more ? ",m=1;" : ",m=0;")).getBytes(StandardCharsets.US_ASCII));
             } else {
-                // Subsequent chunks only need the 'm' flag
-                cmd.append(String.format("m=%d;", more ? 1 : 0));
+                out.write(more ? MORE : LAST);
             }
-
-            cmd.append(chunk);
-            cmd.append(ST);
-
-            out.write(cmd.toString().getBytes(StandardCharsets.US_ASCII));
-            offset = chunkEnd;
+            out.write(data, offset, length);
+            out.write(ST);
         }
     }
 }
