@@ -12,6 +12,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import dev.tamboui.terminal.Backend;
+import dev.tamboui.terminal.TerminalInput;
 import dev.tamboui.tui.bindings.Bindings;
 import dev.tamboui.tui.event.Event;
 import dev.tamboui.tui.event.EventParser;
@@ -35,7 +36,7 @@ public final class TerminalInputReader implements Runnable {
 
     private static final int MAX_CONSECUTIVE_ERRORS = 10;
 
-    private final Backend backend;
+    private final TerminalInput backend;
     private final BlockingQueue<Event> eventQueue;
     private final Bindings bindings;
     private final AtomicBoolean running;
@@ -54,6 +55,11 @@ public final class TerminalInputReader implements Runnable {
     public TerminalInputReader(Backend backend, BlockingQueue<Event> eventQueue,
                                Bindings bindings, AtomicBoolean running,
                                Duration pollTimeout) {
+        this((TerminalInput) backend, eventQueue, bindings, running, pollTimeout);
+    }
+
+    TerminalInputReader(TerminalInput backend, BlockingQueue<Event> eventQueue,
+                        Bindings bindings, AtomicBoolean running, Duration pollTimeout) {
         this.backend = backend;
         this.eventQueue = eventQueue;
         this.bindings = bindings;

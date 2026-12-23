@@ -31,6 +31,7 @@ import dev.tamboui.terminal.BackendFactory;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.terminal.KeyboardProtocol;
 import dev.tamboui.terminal.Terminal;
+import dev.tamboui.terminal.TerminalProbe;
 import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
 import dev.tamboui.tui.bindings.ActionHandler;
@@ -101,7 +102,7 @@ public final class TuiRunner implements AutoCloseable {
     private volatile int errorScroll;
 
     private TuiRunner(Backend backend, Terminal<Backend> terminal, TuiConfig config,
-                      boolean keyboardProtocolEnabled) {
+                      boolean keyboardProtocolEnabled, TerminalProbe input) {
         this.backend = backend;
         this.terminal = terminal;
         this.config = config;
@@ -155,7 +156,7 @@ public final class TuiRunner implements AutoCloseable {
         }
 
         // Create and start the input reader thread
-        this.inputReader = new TerminalInputReader(backend, eventQueue, config.bindings(), running, config.pollTimeout());
+        this.inputReader = new TerminalInputReader(input, eventQueue, config.bindings(), running, config.pollTimeout());
         this.inputReader.start();
 
         // Create debug overlay
@@ -202,6 +203,7 @@ public final class TuiRunner implements AutoCloseable {
                 ? BackendFactory.recordIfEnabled(config.backend())
                 : BackendFactory.create(config.backendClassLoader());
 
+        TerminalProbe input = new TerminalProbe(backend);
         boolean keyboardProtocolEnabled = false;
         try {
             if (config.rawMode()) {
@@ -222,7 +224,7 @@ public final class TuiRunner implements AutoCloseable {
             }
 
             Terminal<Backend> terminal = new Terminal<>(backend);
-            return new TuiRunner(backend, terminal, config, keyboardProtocolEnabled);
+            return new TuiRunner(backend, terminal, config, keyboardProtocolEnabled, input);
         } catch (Exception e) {
             if (keyboardProtocolEnabled) {
                 try {
