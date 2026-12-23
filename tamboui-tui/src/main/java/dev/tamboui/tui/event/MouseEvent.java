@@ -44,6 +44,8 @@ public final class MouseEvent implements Event {
     private final MouseButton button;
     private final int x;
     private final int y;
+    private final int pixelX;
+    private final int pixelY;
     private final KeyModifiers modifiers;
     private final Bindings bindings;
 
@@ -84,6 +86,13 @@ public final class MouseEvent implements Event {
         KeyModifiers modifiers,
         Bindings bindings
     ) {
+        this(kind, button, x, y, modifiers, bindings, -1, -1);
+    }
+
+    private MouseEvent(MouseEventKind kind, MouseButton button, int x, int y, KeyModifiers modifiers,
+                       Bindings bindings, int pixelX, int pixelY) {
+        this.pixelX = pixelX;
+        this.pixelY = pixelY;
         this.kind = kind;
         this.button = button;
         this.x = x;
@@ -281,6 +290,44 @@ public final class MouseEvent implements Event {
     }
 
     /**
+     * Interprets an SGR report as pixels while preserving cell-based hit testing.
+     * @param cellWidth width in pixels
+     * @param cellHeight height in pixels
+     * @return an event with both cell and pixel coordinates
+     */
+    public MouseEvent fromPixels(int cellWidth, int cellHeight) {
+        if (cellWidth <= 0 || cellHeight <= 0) {
+            throw new IllegalArgumentException("Cell dimensions must be positive");
+        }
+        return new MouseEvent(kind, button, Math.floorDiv(x, cellWidth), Math.floorDiv(y, cellHeight),
+                modifiers, bindings, x, y);
+    }
+
+    /**
+     * Checks for a pixel report.
+     * @return true if the event includes sub-cell coordinates
+     */
+    public boolean hasPixels() {
+        return pixelX >= 0 && pixelY >= 0;
+    }
+
+    /**
+     * Returns the horizontal pixel coordinate.
+     * @return zero-based pixel position, or -1 for a cell report
+     */
+    public int pixelX() {
+        return pixelX;
+    }
+
+    /**
+     * Returns the vertical pixel coordinate.
+     * @return zero-based pixel position, or -1 for a cell report
+     */
+    public int pixelY() {
+        return pixelY;
+    }
+
+    /**
      * Returns active keyboard modifiers.
      *
      * @return the modifier state
@@ -348,6 +395,7 @@ public final class MouseEvent implements Event {
         MouseEvent that = (MouseEvent) o;
         return x == that.x
             && y == that.y
+            && pixelX == that.pixelX && pixelY == that.pixelY
             && kind == that.kind
             && button == that.button
             && modifiers.equals(that.modifiers);
@@ -359,6 +407,8 @@ public final class MouseEvent implements Event {
         result = 31 * result + (button != null ? button.hashCode() : 0);
         result = 31 * result + Integer.hashCode(x);
         result = 31 * result + Integer.hashCode(y);
+        result = 31 * result + pixelX;
+        result = 31 * result + pixelY;
         result = 31 * result + modifiers.hashCode();
         return result;
     }

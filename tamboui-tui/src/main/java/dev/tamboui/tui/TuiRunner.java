@@ -75,6 +75,7 @@ import dev.tamboui.widgets.block.Borders;
 public final class TuiRunner implements AutoCloseable {
 
     private final Backend backend;
+    private final MouseCapture mouse;
     private final Terminal<Backend> terminal;
     private final TuiConfig config;
     private final BlockingQueue<Event> eventQueue;
@@ -102,9 +103,10 @@ public final class TuiRunner implements AutoCloseable {
     private volatile int errorScroll;
 
     private TuiRunner(Backend backend, Terminal<Backend> terminal, TuiConfig config,
-                      boolean keyboardProtocolEnabled, TerminalProbe input) {
+                      boolean keyboardProtocolEnabled, TerminalProbe input, MouseCapture mouse) {
         this.backend = backend;
         this.terminal = terminal;
+        this.mouse = mouse;
         this.config = config;
         this.keyboardProtocolEnabled = keyboardProtocolEnabled;
         this.eventQueue = new LinkedBlockingQueue<>();
@@ -156,7 +158,7 @@ public final class TuiRunner implements AutoCloseable {
         }
 
         // Create and start the input reader thread
-        this.inputReader = new TerminalInputReader(input, eventQueue, config.bindings(), running, config.pollTimeout());
+        this.inputReader = new TerminalInputReader(input, eventQueue, config.bindings(), running, config.pollTimeout(), mouse.pixelGrid());
         this.inputReader.start();
 
         // Create debug overlay
@@ -203,6 +205,7 @@ public final class TuiRunner implements AutoCloseable {
                 ? BackendFactory.recordIfEnabled(config.backend())
                 : BackendFactory.create(config.backendClassLoader());
 
+        MouseCapture mouse = new MouseCapture(backend);
         TerminalProbe input = new TerminalProbe(backend);
         boolean keyboardProtocolEnabled = false;
         try {
@@ -217,15 +220,20 @@ public final class TuiRunner implements AutoCloseable {
                 backend.hideCursor();
             }
             if (config.mouseCapture()) {
-                backend.enableMouseCapture(config.mouseMotion());
+                mouse.enable(config, input);
             }
             if (config.bracketedPaste()) {
                 backend.enableBracketedPaste();
             }
 
             Terminal<Backend> terminal = new Terminal<>(backend);
-            return new TuiRunner(backend, terminal, config, keyboardProtocolEnabled, input);
+            return new TuiRunner(backend, terminal, config, keyboardProtocolEnabled, input, mouse);
         } catch (Exception e) {
+            try {
+                mouse.disable();
+            } catch (Exception cleanup) {
+                e.addSuppressed(cleanup);
+            }
             if (keyboardProtocolEnabled) {
                 try {
                     backend.disableKeyboardProtocol();
@@ -656,6 +664,14 @@ public final class TuiRunner implements AutoCloseable {
     }
 
     /**
+     * Returns the cell dimensions reported at startup for mouse coordinate mapping.
+     * @return the size in pixels or {@link Size#ZERO} when unknown
+     */
+    public Size mouseCellSize() {
+        return mouse.cellSize();
+    }
+
+    /**
      * Sets the terminal window title.
      * <p>
      * The first call saves the current title on the terminal's title stack;
@@ -804,6 +820,11 @@ public final class TuiRunner implements AutoCloseable {
 
         // Restore terminal state
         try {
+            mouse.disable();
+        } catch (Exception ignored) {
+            // Continue restoring unrelated modes even if mouse cleanup failed.
+        }
+        try {
             if (windowTitleSet.get()) {
                 backend.restoreWindowTitle();
             }
@@ -813,9 +834,7 @@ public final class TuiRunner implements AutoCloseable {
             if (config.bracketedPaste()) {
                 backend.disableBracketedPaste();
             }
-            if (config.mouseCapture()) {
-                backend.disableMouseCapture();
-            }
+
             if (config.hideCursor()) {
                 backend.showCursor();
             }
@@ -974,6 +993,16 @@ public final class TuiRunner implements AutoCloseable {
          */
         public Builder mouseCapture(boolean mouseCapture) {
             this.configBuilder.mouseCapture(mouseCapture);
+            return this;
+        }
+
+        /**
+         * Selects the coordinate policy for captured mouse input.
+         * @param coordinates cell, automatic or required pixel reporting
+         * @return this builder
+         */
+        public Builder mouseCoordinates(MouseCoordinates coordinates) {
+            this.configBuilder.mouseCoordinates(coordinates);
             return this;
         }
 

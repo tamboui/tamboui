@@ -39,6 +39,7 @@ public final class TuiConfig {
     private final boolean hideCursor;
     private final boolean mouseCapture;
     private final boolean mouseMotion;
+    private final MouseCoordinates mouseCoordinates;
     private final boolean bracketedPaste;
     private final Duration pollTimeout;
     private final Duration tickRate;
@@ -193,11 +194,39 @@ public final class TuiConfig {
             ClassLoader backendClassLoader,
             KeyboardProtocol keyboardProtocol
     ) {
+        this(rawMode, alternateScreen, hideCursor, mouseCapture, mouseMotion, bracketedPaste, pollTimeout, tickRate,
+                resizeGracePeriod, shutdownHook, bindings, errorHandler, errorOutput, fpsOverlayEnabled,
+                postRenderProcessors, backend, scheduler, backendClassLoader, keyboardProtocol, null);
+    }
+
+    private TuiConfig(
+            boolean rawMode,
+            boolean alternateScreen,
+            boolean hideCursor,
+            boolean mouseCapture,
+            boolean mouseMotion,
+            boolean bracketedPaste,
+            Duration pollTimeout,
+            Duration tickRate,
+            Duration resizeGracePeriod,
+            boolean shutdownHook,
+            Bindings bindings,
+            RenderErrorHandler errorHandler,
+            PrintStream errorOutput,
+            boolean fpsOverlayEnabled,
+            List<PostRenderProcessor> postRenderProcessors,
+            Backend backend,
+            ScheduledExecutorService scheduler,
+            ClassLoader backendClassLoader,
+            KeyboardProtocol keyboardProtocol,
+            Builder options
+    ) {
         this.rawMode = rawMode;
         this.alternateScreen = alternateScreen;
         this.hideCursor = hideCursor;
         this.mouseCapture = mouseCapture;
         this.mouseMotion = mouseMotion;
+        this.mouseCoordinates = options == null ? MouseCoordinates.CELL : options.mouseCoordinates;
         this.bracketedPaste = bracketedPaste;
         this.pollTimeout = pollTimeout;
         this.tickRate = tickRate;
@@ -323,6 +352,14 @@ public final class TuiConfig {
      */
     public boolean mouseMotion() {
         return mouseMotion;
+    }
+
+    /**
+     * Returns the coordinate policy for captured mouse input.
+     * @return the configured policy
+     */
+    public MouseCoordinates mouseCoordinates() {
+        return mouseCoordinates;
     }
 
     /**
@@ -490,6 +527,7 @@ public final class TuiConfig {
         b.hideCursor = hideCursor;
         b.mouseCapture = mouseCapture;
         b.mouseMotion = mouseMotion;
+        b.mouseCoordinates = mouseCoordinates;
         b.bracketedPaste = bracketedPaste;
         b.pollTimeout = pollTimeout;
         b.tickRate = tickRate;
@@ -521,6 +559,7 @@ public final class TuiConfig {
                 && hideCursor == that.hideCursor
                 && mouseCapture == that.mouseCapture
                 && mouseMotion == that.mouseMotion
+                && mouseCoordinates == that.mouseCoordinates
                 && bracketedPaste == that.bracketedPaste
                 && pollTimeout.equals(that.pollTimeout)
                 && (tickRate != null ? tickRate.equals(that.tickRate) : that.tickRate == null)
@@ -538,6 +577,7 @@ public final class TuiConfig {
         result = 31 * result + Boolean.hashCode(hideCursor);
         result = 31 * result + Boolean.hashCode(mouseCapture);
         result = 31 * result + Boolean.hashCode(mouseMotion);
+        result = 31 * result + mouseCoordinates.hashCode();
         result = 31 * result + Boolean.hashCode(bracketedPaste);
         result = 31 * result + pollTimeout.hashCode();
         result = 31 * result + (tickRate != null ? tickRate.hashCode() : 0);
@@ -552,12 +592,12 @@ public final class TuiConfig {
     @Override
     public String toString() {
         return String.format(
-                "TuiConfig[rawMode=%s, alternateScreen=%s, hideCursor=%s, mouseCapture=%s, mouseMotion=%s, pollTimeout=%s, tickRate=%s, resizeGracePeriod=%s, shutdownHook=%s, bindings=%s, fpsOverlayEnabled=%s, keyboardProtocol=%s]",
+                "TuiConfig[rawMode=%s, alternateScreen=%s, hideCursor=%s, mouseCapture=%s, mouseMotion=%s, mouseCoordinates=%s, pollTimeout=%s, tickRate=%s, resizeGracePeriod=%s, shutdownHook=%s, bindings=%s, fpsOverlayEnabled=%s, keyboardProtocol=%s]",
                 rawMode,
                 alternateScreen,
                 hideCursor,
                 mouseCapture,
-                mouseMotion,
+                mouseMotion, mouseCoordinates,
                 pollTimeout,
                 tickRate,
                 resizeGracePeriod,
@@ -577,6 +617,7 @@ public final class TuiConfig {
         private boolean hideCursor = true;
         private boolean mouseCapture = false;
         private boolean mouseMotion = false;
+        private MouseCoordinates mouseCoordinates = MouseCoordinates.CELL;
         private boolean bracketedPaste = false;
         private Duration pollTimeout = Duration.ofMillis(DEFAULT_POLL_TIMEOUT);
         private Duration tickRate = Duration.ofMillis(DEFAULT_POLL_TIMEOUT);
@@ -693,6 +734,16 @@ public final class TuiConfig {
          */
         public Builder mouseMotion(boolean mouseMotion) {
             this.mouseMotion = mouseMotion;
+            return this;
+        }
+
+        /**
+         * Selects the coordinate policy when mouse capture is enabled.
+         * @param coordinates cell (default), automatic or required pixel reporting
+         * @return this builder
+         */
+        public Builder mouseCoordinates(MouseCoordinates coordinates) {
+            this.mouseCoordinates = Objects.requireNonNull(coordinates);
             return this;
         }
 
@@ -896,7 +947,7 @@ public final class TuiConfig {
                     backend,
                     scheduler,
                     backendClassLoader,
-                    keyboardProtocol
+                    keyboardProtocol, this
             );
         }
     }
