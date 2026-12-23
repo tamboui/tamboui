@@ -273,6 +273,7 @@ public final class TuiRunner implements AutoCloseable {
             // Store renderer for scheduler-triggered redraws (e.g., on resize)
             this.activeRenderer.set(wrappedRenderer);
 
+            RedrawCoalescer redrawCoalescer = new RedrawCoalescer();
             // Initial draw
             safeRender(wrappedRenderer);
 
@@ -314,7 +315,7 @@ public final class TuiRunner implements AutoCloseable {
                         handleRenderError(t);
                         continue;
                     }
-                    if (shouldRedraw && running.get() && !inErrorState) {
+                    if (redrawCoalescer.shouldDraw(event, shouldRedraw, eventQueue) && running.get() && !inErrorState) {
                         safeRender(wrappedRenderer);
                     }
                 }

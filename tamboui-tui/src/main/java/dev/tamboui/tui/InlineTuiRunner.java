@@ -241,6 +241,7 @@ public final class InlineTuiRunner implements AutoCloseable {
         RenderThread.markAsRenderThread();
 
         try {
+            RedrawCoalescer redrawCoalescer = new RedrawCoalescer();
             // Initial draw
             viewport.draw(renderer::render);
 
@@ -262,7 +263,7 @@ public final class InlineTuiRunner implements AutoCloseable {
                     }
 
                     boolean shouldRedraw = handler.handle(event, this);
-                    if (shouldRedraw && running.get()) {
+                    if (redrawCoalescer.shouldDraw(event, shouldRedraw, eventQueue) && running.get()) {
                         viewport.draw(renderer::render);
                     }
                 }
