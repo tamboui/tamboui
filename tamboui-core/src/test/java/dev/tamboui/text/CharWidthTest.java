@@ -75,6 +75,22 @@ class CharWidthTest {
     }
 
     @Test
+    @DisplayName("Geometric Shapes Extended emoji have width 2")
+    void geometricShapesExtendedEmojiWidth() {
+        // U+1F7E0..U+1F7EB = 🟠 .. 🟫, U+1F7F0 = 🟰 (East_Asian_Width=W)
+        for (int cp = 0x1F7E0; cp <= 0x1F7EB; cp++) {
+            assertThat(CharWidth.of(cp)).as("U+%X", cp).isEqualTo(2);
+        }
+        assertThat(CharWidth.of(0x1F7F0)).isEqualTo(2);
+        assertThat(CharWidth.of("🟡 Changes recommended")).isEqualTo(22);
+        // Next to a ZWJ sequence, a flag and a CJK character
+        assertThat(CharWidth.of("🟡👩\u200D💻🇫🇷中🟰")).isEqualTo(10);
+        // Neighbours in the same block stay narrow
+        assertThat(CharWidth.of(0x1F7D8)).isEqualTo(1);
+        assertThat(CharWidth.of(0x1F800)).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("Combining marks have width 0")
     void combiningMarksWidth() {
         // U+0300 = Combining grave accent
