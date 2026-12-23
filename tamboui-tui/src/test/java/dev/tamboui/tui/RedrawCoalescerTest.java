@@ -12,13 +12,50 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import dev.tamboui.terminal.TestBackend;
+import dev.tamboui.tui.event.KeyCode;
 import dev.tamboui.tui.event.KeyEvent;
+import dev.tamboui.tui.event.KeyEventKind;
+import dev.tamboui.tui.event.KeyModifiers;
 import dev.tamboui.tui.event.MouseButton;
 import dev.tamboui.tui.event.MouseEvent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class MouseRedrawTest {
+class RedrawCoalescerTest {
+
+    @Test
+    @Timeout(5)
+    void batchesNavigationPressesAndRepeatsButDrawsBeforeOtherKeys() throws Exception {
+        KeyEvent down = KeyEvent.ofKey(KeyCode.DOWN);
+        KeyEvent repeat = KeyEvent.ofKey(KeyCode.DOWN, KeyModifiers.NONE, KeyEventKind.REPEAT);
+        KeyEvent release = KeyEvent.ofKey(KeyCode.DOWN, KeyModifiers.NONE, KeyEventKind.RELEASE);
+        KeyEvent pageUp = KeyEvent.ofKey(KeyCode.PAGE_UP);
+        KeyEvent shifted = KeyEvent.ofKey(KeyCode.PAGE_UP, KeyModifiers.SHIFT);
+        KeyEvent enter = KeyEvent.ofKey(KeyCode.ENTER);
+        KeyEvent letter = KeyEvent.ofChar('a');
+        KeyEvent[] keys = {down, down, repeat, repeat, release, down, pageUp, pageUp, shifted, shifted,
+                enter, enter, letter, letter};
+        List<KeyEvent> delivered = new ArrayList<>();
+        List<Integer> frames = new ArrayList<>();
+        TuiConfig config = TuiConfig.builder().backend(new TestBackend(80, 24)).noTick().build();
+        try (TuiRunner runner = TuiRunner.create(config)) {
+            for (KeyEvent key : keys) {
+                runner.dispatch(key);
+            }
+            runner.dispatch(KeyEvent.ofChar('q'));
+            runner.run((event, tui) -> {
+                KeyEvent key = (KeyEvent) event;
+                if (key.isChar('q')) {
+                    tui.quit();
+                } else {
+                    delivered.add(key);
+                }
+                return true;
+            }, frame -> frames.add(delivered.size()));
+        }
+        assertThat(delivered).containsExactly(keys);
+        assertThat(frames).containsExactly(0, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14);
+    }
 
     @Test
     @Timeout(5)
