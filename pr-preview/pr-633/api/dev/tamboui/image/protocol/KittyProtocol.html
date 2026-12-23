@@ -112,8 +112,8 @@ ESC _ G [control-data] ; [payload] ESC \
 </pre>
 
 <h2 id="animation-and-memory-heading">Animation and memory</h2>
-Frames are transmitted as raw RGB (<code>f=24</code>) rather than PNG, so there is
-no per-frame compression cost. Each instance reuses one image id and one
+Frames use RGB or RGBA with fast zlib compression when it saves bandwidth.
+Each instance reuses one image id and one
 placement id, so re-transmitting replaces the previous frame instead of
 leaving it stored in the terminal; without this a stream of frames makes the
 terminal accumulate one image per frame. Separate instances get separate ids,
