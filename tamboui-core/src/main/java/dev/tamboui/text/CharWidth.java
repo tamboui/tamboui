@@ -21,6 +21,9 @@ import java.util.Arrays;
  */
 public final class CharWidth {
 
+    // Choose once so measurements made before the first frame and cached layouts agree.
+    private static final boolean VTE = usesVteWidths();
+
     private CharWidth() {
     }
 
@@ -184,9 +187,12 @@ public final class CharWidth {
      * Returns the display width (0, 1, or 2) of a Unicode code point.
      *
      * @param codePoint the Unicode code point
-     * @return 0 for zero-width characters, 2 for wide characters, 1 otherwise
+     * @return the number of display columns occupied by the code point
      */
     public static int of(int codePoint) {
+        if (VTE) {
+            return VteWidth.of(codePoint);
+        }
         if (codePoint < 0x10000) {
             return BMP_WIDTHS[codePoint];
         }
@@ -201,6 +207,13 @@ public final class CharWidth {
         }
 
         return 1;
+    }
+
+    private static boolean usesVteWidths() {
+        String version = System.getenv("VTE_VERSION");
+        // A multiplexer can inherit VTE_VERSION, but it interprets the output itself.
+        return version != null && !version.isEmpty()
+                && System.getenv("TMUX") == null && System.getenv("STY") == null;
     }
 
     /**
@@ -227,6 +240,11 @@ public final class CharWidth {
             int codePoint = s.codePointAt(i);
             int charCount = Character.charCount(codePoint);
             int cpWidth = of(codePoint);
+            if (VTE) {
+                width += cpWidth;
+                i += charCount;
+                continue;
+            }
 
             // ZWJ: skip its width and the following codepoint's width contribution
             if (cpWidth == 0 && codePoint == 0x200D) {

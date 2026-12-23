@@ -38,6 +38,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.withType<Test> {
+    environment.remove("VTE_VERSION")
     useJUnitPlatform()
 }
 

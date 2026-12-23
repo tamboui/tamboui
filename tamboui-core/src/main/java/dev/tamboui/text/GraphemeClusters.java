@@ -105,6 +105,9 @@ public final class GraphemeClusters {
                     break;
                 }
                 int joinedCp = Character.codePointAt(text, afterZwj);
+                if (joinedCp < 0x20 || joinedCp == 0x7F) {
+                    break;
+                }
                 end = afterZwj + Character.charCount(joinedCp);
             } else {
                 break;

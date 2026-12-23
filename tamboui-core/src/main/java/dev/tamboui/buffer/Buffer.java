@@ -13,6 +13,7 @@ import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.AnsiCellWriter;
 import dev.tamboui.text.CharWidth;
+import dev.tamboui.text.GraphemeClusters;
 import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
 
@@ -201,8 +202,7 @@ public final class Buffer {
     /**
      * Sets the cell at the given position.
      * <p>
-     * A wide character that loses one of its two cells to this write is replaced by a space,
-     * so its other half does not stay behind.
+     * A wide character that is partially overwritten is replaced by spaces in its remaining cells.
      *
      * @param x the x coordinate
      * @param y the y coordinate
@@ -219,46 +219,46 @@ public final class Buffer {
         }
     }
 
-    /**
-     * Repairs the wide character that the cell at index {@code i} (column {@code x}) was half
-     * of, now that it changed from {@code old} to {@code cell}.
-     * <p>
-     * A wide character takes two cells, the second a {@link Cell#CONTINUATION}. Backends skip
-     * continuation cells and let the wide character advance the cursor by two, so a
-     * continuation without its wide character, or a wide character without its continuation,
-     * shifts the rest of the row by a column on screen and leaves stale glyphs behind. The
-     * half that is left is turned into a space with its style kept.
-     */
     private void keepWideCharsWhole(int i, int x, Cell old, Cell cell) {
-        // Assumes a cell is at most 2 columns wide (CharWidth caps a cluster at 2), so a wide
-        // character has exactly one continuation. length() counts chars, not columns: 5 for a ZWJ emoji.
-        String oldSymbol = old.symbol();
-        int length = oldSymbol.length();
-        if (length == 0) {
-            // Was the right half of the wide character to the left, unless it stays one.
-            if (!cell.isContinuation() && x > area.left()) {
-                Cell wide = content[i - 1];
-                if (!wide.isContinuation()) {
-                    content[i - 1] = new Cell(" ", wide.style());
+        if (old.isContinuation()) {
+            if (cell.isContinuation()) {
+                return;
+            }
+            int start = i;
+            int left = i - (x - area.left());
+            while (start > left && content[start - 1].isContinuation()) {
+                start--;
+            }
+            if (start > left) {
+                Cell lead = content[start - 1];
+                content[start - 1] = new Cell(" ", lead.style());
+                clearContinuations(start, i, lead.style());
+                clearContinuations(i + 1, i + area.right() - x, lead.style());
+            } else {
+                clearContinuations(i + 1, i + area.right() - x, old.style());
+            }
+        } else if (x + 1 < area.right() && content[i + 1].isContinuation()) {
+            int oldWidth = symbolWidth(old.symbol());
+            if (oldWidth > 1 && !old.symbol().equals(cell.symbol())) {
+                int nextWidth = symbolWidth(cell.symbol());
+                if (nextWidth < oldWidth) {
+                    clearContinuations(i + Math.max(1, nextWidth), i + area.right() - x, old.style());
                 }
             }
-        } else if ((length > 1 || oldSymbol.charAt(0) >= FIRST_WIDE_CODE_POINT) && x + 1 < area.right()
-                && content[i + 1].isContinuation() && !coversTwoCells(cell, oldSymbol)) {
-            // Was a wide character, and the new cell no longer covers its right half.
-            content[i + 1] = new Cell(" ", old.style());
         }
     }
 
-    /**
-     * Returns whether {@code cell}, written over a wide character with {@code oldSymbol}, is
-     * itself a wide character, so the caller keeps the continuation cell after it.
-     */
-    private static boolean coversTwoCells(Cell cell, String oldSymbol) {
-        String symbol = cell.symbol();
-        if (symbol.isEmpty()) {
-            return false;
+    private void clearContinuations(int from, int end, Style style) {
+        for (int i = from; i < end && content[i].isContinuation(); i++) {
+            content[i] = new Cell(" ", style);
         }
-        return symbol.equals(oldSymbol) || CharWidth.of(symbol) == 2;
+    }
+
+    private static int symbolWidth(String symbol) {
+        if (symbol.length() == 1 && symbol.charAt(0) < FIRST_WIDE_CODE_POINT) {
+            return 1;
+        }
+        return CharWidth.of(symbol);
     }
 
     /**
@@ -279,14 +279,8 @@ public final class Buffer {
      * preserving background colors and other style attributes that were previously set.
      * This matches the behavior of ratatui.rs.
      * <p>
-     * Handles grapheme clusters correctly:
-     * <ul>
-     *   <li>ZWJ sequences: characters after ZWJ are appended to the preceding cell</li>
-     *   <li>Regional Indicator pairs: combined into a single 2-wide cell</li>
-     *   <li>Skin tone modifiers: appended to preceding cell (zero-width)</li>
-     *   <li>Emoji presentation sequences: a 1-wide base glyph followed by VS16 is
-     *       promoted to a 2-wide cell with a continuation</li>
-     * </ul>
+     * Each grapheme occupies a leading cell and as many continuation cells as
+     * needed for its display width according to { CharWidth}.
      *
      * @param x the x coordinate
      * @param y the y coordinate
@@ -300,124 +294,52 @@ public final class Buffer {
         }
 
         int col = x;
-        boolean appendToLast = false; // true after ZWJ - next char should join
-        for (int i = 0; i < string.length(); ) {
-            if (col >= area.right()) {
+        for (int i = 0; i < string.length() && col < area.right();) {
+            int codePoint = string.codePointAt(i);
+            int codePointEnd = i + Character.charCount(codePoint);
+            // C0 and DEL cannot be written as glyphs: e.g. a tab would move the cursor.
+            boolean control = codePoint < 0x20 || codePoint == 0x7F;
+            int end = control ? codePointEnd : GraphemeClusters.clusterEnd(string, i);
+            String symbol = control ? " " : end == codePointEnd ? symbolFor(codePoint) : string.substring(i, end);
+            int width = control ? 1 : end == codePointEnd ? CharWidth.of(codePoint) : CharWidth.of(symbol);
+            i = end;
+            if (width == 0) {
+                int baseCol = findBaseCell(col, y);
+                if (baseCol >= area.left()) {
+                    Cell base = get(baseCol, y);
+                    String combined = base.symbol() + symbol;
+                    int combinedWidth = CharWidth.of(combined);
+                    if (combinedWidth <= area.right() - baseCol) {
+                        set(baseCol, y, base.symbol(combined));
+                        while (col < baseCol + combinedWidth) {
+                            set(col++, y, Cell.CONTINUATION);
+                        }
+                    }
+                }
+                continue;
+            }
+            if (width > area.right() - col) {
+                // Preserve the text-presentation fallback for a VS16 promotion at the edge.
+                boolean textFallback = codePointEnd == end - 1 && symbol.endsWith("\uFE0F")
+                        && CharWidth.of(codePoint) == 1;
+                while (col < area.right()) {
+                    if (col >= area.left()) {
+                        Cell existing = get(col, y);
+                        set(col, y, new Cell(textFallback ? symbolFor(codePoint) : " ", existing.style().patch(style)));
+                    }
+                    col++;
+                }
                 break;
             }
-
-            int codePoint = string.codePointAt(i);
-            int charWidth = CharWidth.of(codePoint);
-
-            if (charWidth == 0) {
-                // Zero-width character: append to preceding cell's symbol (grapheme clustering)
-                int baseCol = findBaseCell(col, y);
-                if (baseCol >= area.left()) {
-                    Cell baseCell = get(baseCol, y);
-                    String combined = baseCell.symbol() + new String(Character.toChars(codePoint));
-                    set(baseCol, y, baseCell.symbol(combined));
-
-                    // Variation Selector-16 forces emoji (2-wide) presentation, but only for
-                    // recognized emoji-variation bases (the same set CharWidth.of(String) uses) -
-                    // e.g. "A" + VS16 stays 1-wide, unlike U+2328 keyboard or U+23F9 stop. When the
-                    // base glyph qualifies, promote it to occupy two cells so the terminal's 2-wide
-                    // rendering stays in sync with the buffer. The next cell is claimed even if it
-                    // already held an unrelated (e.g. stale) continuation, so it isn't left for the
-                    // following character to clobber. At the extreme right edge (base on the last
-                    // column) the loop breaks before VS16 is reached, so the glyph degrades to its
-                    // 1-wide text presentation, matching how wide characters truncate at the right edge.
-                    if (codePoint == 0xFE0F && baseCol == col - 1 && col < area.right()
-                            && CharWidth.isEmojiVariationBase(baseCell.symbol().codePointAt(0))) {
-                        set(col, y, Cell.CONTINUATION);
-                        col++;
-                    }
-                }
-                // Check if this is ZWJ - next char should join
-                if (codePoint == 0x200D) {
-                    appendToLast = true;
-                }
-                i += Character.charCount(codePoint);
-                continue;
-            }
-
-            // Check for Regional Indicator pair (flag emoji)
-            if (isRegionalIndicator(codePoint)) {
-                int nextIdx = i + Character.charCount(codePoint);
-                if (nextIdx < string.length()) {
-                    int next = string.codePointAt(nextIdx);
-                    if (isRegionalIndicator(next)) {
-                        // Combine both RIs into a single 2-wide cell
-                        String flag = new String(Character.toChars(codePoint)) +
-                                      new String(Character.toChars(next));
-
-                        if (col + 1 >= area.right()) {
-                            // No room for 2-wide flag, replace with space
-                            if (col >= area.left()) {
-                                Cell existing = get(col, y);
-                                set(col, y, new Cell(" ", existing.style().patch(style)));
-                            }
-                            col++;
-                        } else if (col >= area.left()) {
-                            Cell existing = get(col, y);
-                            set(col, y, new Cell(flag, existing.style().patch(style)));
-                            set(col + 1, y, Cell.CONTINUATION);
-                            col += 2;
-                        }
-                        i = nextIdx + Character.charCount(next);
-                        appendToLast = false;
-                        continue;
-                    }
-                }
-            }
-
-            // This character follows a ZWJ - append to preceding cell
-            if (appendToLast) {
-                int baseCol = findBaseCell(col, y);
-                if (baseCol >= area.left()) {
-                    Cell baseCell = get(baseCol, y);
-                    String combined = baseCell.symbol() + new String(Character.toChars(codePoint));
-                    set(baseCol, y, baseCell.symbol(combined));
-                    appendToLast = false;
-                    i += Character.charCount(codePoint);
-                    continue;
-                }
-            }
-            appendToLast = false;
-
-            // C0 control chars (U+0000–U+001F) and DEL (U+007F) are not displayable glyphs.
-            // Writing them to the terminal moves the cursor unpredictably (e.g. \t jumps to
-            // the next tab stop, \r resets to column 0), desynchronising the cursor from the
-            // rest of the run being drawn and corrupting all subsequent cells in the row.
-            String symbol = (codePoint < 0x20 || codePoint == 0x7F)
-                    ? " "
-                    : symbolFor(codePoint);
-
-            if (charWidth == 2 && col + 1 >= area.right()) {
-                // Wide char at rightmost column: no room for continuation, replace with space
-                if (col >= area.left()) {
-                    Cell existing = get(col, y);
-                    set(col, y, new Cell(" ", existing.style().patch(style)));
-                }
-                col++;
-                i += Character.charCount(codePoint);
-                continue;
-            }
-
             if (col >= area.left()) {
-                // set() turns a wide character this overwrites half of into a space
                 Cell existing = get(col, y);
                 set(col, y, new Cell(symbol, existing.style().patch(style)));
-
-                // Place continuation cell for wide characters
-                if (charWidth == 2) {
-                    set(col + 1, y, Cell.CONTINUATION);
+                for (int offset = 1; offset < width; offset++) {
+                    set(col + offset, y, Cell.CONTINUATION);
                 }
             }
-
-            col += charWidth;
-            i += Character.charCount(codePoint);
+            col += width;
         }
-
         return col;
     }
 
@@ -436,13 +358,6 @@ public final class Buffer {
             searchCol--;
         }
         return -1;
-    }
-
-    /**
-     * Returns true if the code point is a Regional Indicator symbol (U+1F1E6-U+1F1FF).
-     */
-    private static boolean isRegionalIndicator(int codePoint) {
-        return codePoint >= 0x1F1E6 && codePoint <= 0x1F1FF;
     }
 
     /**

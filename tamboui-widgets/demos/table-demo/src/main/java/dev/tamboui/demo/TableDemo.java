@@ -42,8 +42,8 @@ import dev.tamboui.widgets.table.TableState;
 public class TableDemo {
 
     private static final List<String[]> DATA = List.of(
-        new String[]{"Alice Johnson", "Software Engineer", "Engineering", "$120,000", "San Francisco"},
-        new String[]{"Bob Smith", "Product Manager", "Product", "$135,000", "New York"},
+        new String[]{"Alice Johnson", "👩‍💻 Engineer", "Engineering", "$120,000", "San Francisco"},
+        new String[]{"Bob Smith", "🗣️ Product Manager", "Product", "$135,000", "New York"},
         new String[]{"Charlie Brown", "Data Scientist", "Analytics", "$125,000", "Seattle"},
         new String[]{"Diana Ross", "UX Designer", "Design", "$95,000", "Austin"},
         new String[]{"Edward Chen", "DevOps Engineer", "Engineering", "$115,000", "Portland"},

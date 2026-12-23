@@ -61,7 +61,7 @@ public abstract class AbstractBackend implements Backend {
             }
         })) {
             // One cursor move per run of adjacent changed cells on a row; the terminal
-            // auto-advances inside the run (2-wide chars advance by two, their
+            // auto-advances inside the run (wide glyphs advance by their measured width, their
             // CONTINUATION cells are skipped by the writer).
             for (int r = 0, n = diff.runCount(); r < n; r++) {
                 int p = diff.runStart(r);
