@@ -74,6 +74,7 @@
 <li><a href="#statefulwidget-stateful">StatefulWidget (Stateful)</a></li>
 </ul>
 </li>
+<li><a href="#terminal-capability-detection">Terminal capability detection</a></li>
 <li><a href="#event-system">Event System</a>
 <ul class="sectlevel2">
 <li><a href="#keyevent">KeyEvent</a></li>
@@ -600,6 +601,29 @@ listState.selectNext(items.size());</code></pre>
 <div class="paragraph">
 <p>Examples: <code>ListWidget</code>, <code>Table</code>, <code>Tabs</code>, <code>TextInput</code></p>
 </div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="terminal-capability-detection"><a class="anchor" href="#terminal-capability-detection"></a><a class="link" href="#terminal-capability-detection">Terminal capability detection</a></h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>For low-level applications, create one <code>TerminalProbe</code> per backend after entering raw mode and before starting an input reader.
+Constructing the probe sends nothing. Calling <code>probe.query(200)</code> sends one batch with a shared 200 ms read budget.
+The batch queries Kitty keyboard flags, DEC modes 2026, 2027, 2048 and 1016, cell dimensions and XTVERSION.
+The first primary device attributes (DA1) reply ends the wait. Repeated calls reuse the result.
+Only replies before that fence contribute to the result. A multiplexer can forward additional replies after DA1.
+Conflicting cell sizes make the dimensions unknown; conflicting XTVERSION replies make only the terminal identity unknown.</p>
+</div>
+<div class="paragraph">
+<p><code>probe.mode(2027)</code> reports <code>SUPPORTED</code> for a switchable or permanently enabled mode.
+An explicit rejection, permanent reset, conflicting replies or a DA1 fence without that mode gives <code>NOT_SUPPORTED</code>.
+Without a mode reply or a fence the result is <code>NO_RESPONSE</code>. Use <code>probe.isSet(2027)</code> to check whether the mode was already active.</p>
+</div>
+<div class="paragraph">
+<p>Read subsequent input through the probe, not the backend. For example, use
+<code>EventParser.readEvent(probe, timeoutMs, bindings)</code> to process keys and bracketed pastes buffered during detection before reading new input.
+Do not start a second reader alongside a runner.</p>
 </div>
 </div>
 </div>
