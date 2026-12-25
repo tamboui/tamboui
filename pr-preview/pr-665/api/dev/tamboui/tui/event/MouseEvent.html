@@ -84,8 +84,8 @@ loadScripts(document, 'script');</script>
 <li><a href="#button()" tabindex="0">button()</a></li>
 <li><a href="#x()" tabindex="0">x()</a></li>
 <li><a href="#y()" tabindex="0">y()</a></li>
-<li><a href="#fromPixels(int,int)" tabindex="0">fromPixels(int, int)</a></li>
-<li><a href="#hasPixels()" tabindex="0">hasPixels()</a></li>
+<li><a href="#pointerX()" tabindex="0">pointerX()</a></li>
+<li><a href="#pointerY()" tabindex="0">pointerY()</a></li>
 <li><a href="#pixelX()" tabindex="0">pixelX()</a></li>
 <li><a href="#pixelY()" tabindex="0">pixelY()</a></li>
 <li><a href="#modifiers()" tabindex="0">modifiers()</a></li>
@@ -212,20 +212,9 @@ if (event.matches("myApp.contextMenu")) {
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#equals(java.lang.Object)" class="member-name-link">equals</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&nbsp;o)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="MouseEvent.html" title="class in dev.tamboui.tui.event">MouseEvent</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#fromPixels(int,int)" class="member-name-link">fromPixels</a><wbr>(int&nbsp;cellWidth,
- int&nbsp;cellHeight)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
-<div class="block">Interprets an SGR report as pixels while preserving cell-based hit testing.</div>
-</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>int</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#hashCode()" class="member-name-link">hashCode</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#hasPixels()" class="member-name-link">hasPixels</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
-<div class="block">Checks for a pixel report.</div>
-</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>int</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#hashCode()" class="member-name-link">hashCode</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#isClick()" class="member-name-link">isClick</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
@@ -282,15 +271,25 @@ if (event.matches("myApp.contextMenu")) {
 <div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Creates a mouse move event.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>int</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/OptionalInt.html" title="class or interface in java.util" class="external-link">OptionalInt</a></code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#pixelX()" class="member-name-link">pixelX</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
-<div class="block">Returns the horizontal pixel coordinate.</div>
+<div class="block">Returns the signed horizontal pixel coordinate relative to the terminal surface.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>int</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/OptionalInt.html" title="class or interface in java.util" class="external-link">OptionalInt</a></code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#pixelY()" class="member-name-link">pixelY</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
-<div class="block">Returns the vertical pixel coordinate.</div>
+<div class="block">Returns the signed vertical pixel coordinate relative to the terminal surface.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>double</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#pointerX()" class="member-name-link">pointerX</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Returns the horizontal pointer position in cells, including sub-cell precision when available.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>double</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#pointerY()" class="member-name-link">pointerY</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Returns the vertical pointer position in cells, including sub-cell precision when available.</div>
 </div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="MouseEvent.html" title="class in dev.tamboui.tui.event">MouseEvent</a></code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#press(dev.tamboui.tui.event.MouseButton,int,int)" class="member-name-link">press</a><wbr>(<a href="MouseButton.html" title="enum class in dev.tamboui.tui.event">MouseButton</a>&nbsp;button,
@@ -701,31 +700,27 @@ if (event.matches("myApp.contextMenu")) {
 </section>
 </li>
 <li>
-<section class="detail" id="fromPixels(int,int)">
-<h3>fromPixels</h3>
+<section class="detail" id="pointerX()">
+<h3>pointerX</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="MouseEvent.html" title="class in dev.tamboui.tui.event">MouseEvent</a></span>&nbsp;<span class="element-name">fromPixels</span><wbr><span class="parameters">(int&nbsp;cellWidth,
- int&nbsp;cellHeight)</span></div>
-<div class="block">Interprets an SGR report as pixels while preserving cell-based hit testing.</div>
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">double</span>&nbsp;<span class="element-name">pointerX</span>()</div>
+<div class="block">Returns the horizontal pointer position in cells, including sub-cell precision when available.</div>
 <dl class="notes">
-<dt>Parameters:</dt>
-<dd><code>cellWidth</code> - width in pixels</dd>
-<dd><code>cellHeight</code> - height in pixels</dd>
 <dt>Returns:</dt>
-<dd>an event with both cell and pixel coordinates</dd>
+<dd>fractional column, or <a href="#x()"><code>x()</code></a> for a cell report</dd>
 </dl>
 </div>
 </section>
 </li>
 <li>
-<section class="detail" id="hasPixels()">
-<h3>hasPixels</h3>
+<section class="detail" id="pointerY()">
+<h3>pointerY</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">hasPixels</span>()</div>
-<div class="block">Checks for a pixel report.</div>
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">double</span>&nbsp;<span class="element-name">pointerY</span>()</div>
+<div class="block">Returns the vertical pointer position in cells, including sub-cell precision when available.</div>
 <dl class="notes">
 <dt>Returns:</dt>
-<dd>true if the event includes sub-cell coordinates</dd>
+<dd>fractional row, or <a href="#y()"><code>y()</code></a> for a cell report</dd>
 </dl>
 </div>
 </section>
@@ -734,11 +729,11 @@ if (event.matches("myApp.contextMenu")) {
 <section class="detail" id="pixelX()">
 <h3>pixelX</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">int</span>&nbsp;<span class="element-name">pixelX</span>()</div>
-<div class="block">Returns the horizontal pixel coordinate.</div>
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/OptionalInt.html" title="class or interface in java.util" class="external-link">OptionalInt</a></span>&nbsp;<span class="element-name">pixelX</span>()</div>
+<div class="block">Returns the signed horizontal pixel coordinate relative to the terminal surface.</div>
 <dl class="notes">
 <dt>Returns:</dt>
-<dd>zero-based pixel position, or -1 for a cell report</dd>
+<dd>zero-based pixel position, or empty for a cell report</dd>
 </dl>
 </div>
 </section>
@@ -747,11 +742,11 @@ if (event.matches("myApp.contextMenu")) {
 <section class="detail" id="pixelY()">
 <h3>pixelY</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">int</span>&nbsp;<span class="element-name">pixelY</span>()</div>
-<div class="block">Returns the vertical pixel coordinate.</div>
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/OptionalInt.html" title="class or interface in java.util" class="external-link">OptionalInt</a></span>&nbsp;<span class="element-name">pixelY</span>()</div>
+<div class="block">Returns the signed vertical pixel coordinate relative to the terminal surface.</div>
 <dl class="notes">
 <dt>Returns:</dt>
-<dd>zero-based pixel position, or -1 for a cell report</dd>
+<dd>zero-based pixel position, or empty for a cell report</dd>
 </dl>
 </div>
 </section>

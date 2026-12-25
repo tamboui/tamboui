@@ -69,6 +69,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#query(int)" tabindex="0">query(int)</a></li>
 <li><a href="#mode(int)" tabindex="0">mode(int)</a></li>
 <li><a href="#isSet(int)" tabindex="0">isSet(int)</a></li>
+<li><a href="#terminalVersion()" tabindex="0">terminalVersion()</a></li>
 <li><a href="#cellWidth()" tabindex="0">cellWidth()</a></li>
 <li><a href="#cellHeight()" tabindex="0">cellHeight()</a></li>
 <li><a href="#keyboardFlags()" tabindex="0">keyboardFlags()</a></li>
@@ -185,6 +186,11 @@ this object instead of the backend so that typing during startup isn't lost.</di
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Reads a single character from the terminal input with timeout.</div>
 </div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#terminalVersion()" class="member-name-link">terminalVersion</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Returns the XTVERSION response for this terminal session.</div>
+</div>
 </div>
 </div>
 </div>
@@ -265,6 +271,19 @@ this object instead of the backend so that typing during startup isn't lost.</di
 <dd><code>mode</code> - DEC private mode number</dd>
 <dt>Returns:</dt>
 <dd>true for set or permanently set</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="terminalVersion()">
+<h3>terminalVersion</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></span>&nbsp;<span class="element-name">terminalVersion</span>()</div>
+<div class="block">Returns the XTVERSION response for this terminal session.</div>
+<dl class="notes">
+<dt>Returns:</dt>
+<dd>terminal name and version, or an empty string if unavailable</dd>
 </dl>
 </div>
 </section>

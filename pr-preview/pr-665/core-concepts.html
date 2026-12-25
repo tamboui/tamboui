@@ -639,6 +639,32 @@ if (kind == MouseEventKind.PRESS &amp;&amp; event.button() == MouseButton.LEFT) 
 }</code></pre>
 </div>
 </div>
+<div class="paragraph">
+<p>Mouse coordinates <code>x()</code> and <code>y()</code> identify the zero-based cell containing the pointer.
+Use <code>pointerX()</code> and <code>pointerY()</code> for fractional cells. With cell-only input these return the same whole-cell positions.
+For example, pixel (83, 37) with 8 by 16 pixel cells gives cell (10, 2) and pointer (10.375, 2.3125).</p>
+</div>
+<div class="paragraph">
+<p>With <code>mouseCapture(true)</code>, set <code>mouseCoordinates(MouseCoordinates.AUTO)</code> to request SGR pixel reports
+when mode 1016 and a consistent cell size are available. <code>CELL</code> is the default; <code>PIXEL</code> requires support.
+The startup probe uses XTVERSION to recognize Kitty and Ghostty&#8217;s zero-based reports.
+Other terminals, including unidentified ones, are assumed to use xterm&#8217;s one-based reports.
+<code>TuiRunner.mouseReportingDescription()</code> shows the terminal, cell dimensions when known, and assumed wire origin for diagnostics.
+Run <code>./run-demo.sh mouse-demo</code> to see which of the eight Braille dots a tap selects.
+<code>pixelX()</code> and <code>pixelY()</code> return normalized zero-based <code>OptionalInt</code> values, empty for cell reports.</p>
+</div>
+<div class="paragraph">
+<p>When available, in-band resize reports (mode 2048) update the pixel grid in input order.
+Each mouse event keeps the grid it was decoded with. <code>TuiRunner.mouseCellSize()</code> returns the latest grid.
+Otherwise, the runner requests a fresh cell size (<code>CSI 16 t</code>) when processing a backend resize notification,
+even if the row and column counts have not changed. It keeps using the last valid size until a reply arrives.
+If the terminal sends no notification on font zoom, the runner cannot detect that change.</p>
+</div>
+<div class="paragraph">
+<p>If the terminal reports a drag or release outside its surface, positions can be negative or beyond the last cell.
+For example, pixel -1 is in cell -1. A captured toolkit drag still receives <code>onDragEnd</code> on release;
+Escape cancels it without calling that handler.</p>
+</div>
 </div>
 <div class="sect2">
 <h3 id="tickevent"><a class="anchor" href="#tickevent"></a><a class="link" href="#tickevent">TickEvent</a></h3>

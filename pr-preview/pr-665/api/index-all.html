@@ -6515,6 +6515,10 @@ from a shared centre axis.</div>
 <dd>
 <div class="block">Parses raw terminal input into typed <a href="dev/tamboui/tui/event/Event.html" title="interface in dev.tamboui.tui.event"><code>Event</code></a> objects.</div>
 </dd>
+<dt><a href="dev/tamboui/tui/event/EventParser.html#%3Cinit%3E(dev.tamboui.layout.Size,boolean,boolean)" class="member-name-link">EventParser(Size, boolean, boolean)</a> - Constructor for class dev.tamboui.tui.event.<a href="dev/tamboui/tui/event/EventParser.html" title="class in dev.tamboui.tui.event">EventParser</a></dt>
+<dd>
+<div class="block">Configures SGR mouse decoding for one terminal session.</div>
+</dd>
 <dt><a href="dev/tamboui/toolkit/event/EventResult.html" class="type-name-link" title="enum class in dev.tamboui.toolkit.event">EventResult</a> - Enum Class in <a href="dev/tamboui/toolkit/event/package-summary.html">dev.tamboui.toolkit.event</a></dt>
 <dd>
 <div class="block">Result of handling an event.</div>
@@ -7792,10 +7796,6 @@ next line when exceeding the available width.</div>
 <dd>
 <div class="block">Loads image data from a file path.</div>
 </dd>
-<dt><a href="dev/tamboui/tui/event/MouseEvent.html#fromPixels(int,int)" class="member-name-link">fromPixels(int, int)</a> - Method in class dev.tamboui.tui.event.<a href="dev/tamboui/tui/event/MouseEvent.html" title="class in dev.tamboui.tui.event">MouseEvent</a></dt>
-<dd>
-<div class="block">Interprets an SGR report as pixels while preserving cell-based hit testing.</div>
-</dd>
 <dt><a href="dev/tamboui/image/Image.html#fromResource(java.lang.String)" class="member-name-link">fromResource(String)</a> - Static method in class dev.tamboui.image.<a href="dev/tamboui/image/Image.html" title="class in dev.tamboui.image">Image</a></dt>
 <dd>
 <div class="block">Creates an image widget from a classpath resource.</div>
@@ -8810,10 +8810,6 @@ focused, forwarding to children.</div>
 <dt><a href="dev/tamboui/tui/event/KeyEvent.html#hasNumLock()" class="member-name-link">hasNumLock()</a> - Method in class dev.tamboui.tui.event.<a href="dev/tamboui/tui/event/KeyEvent.html" title="class in dev.tamboui.tui.event">KeyEvent</a></dt>
 <dd>
 <div class="block">Returns true if Num Lock was active.</div>
-</dd>
-<dt><a href="dev/tamboui/tui/event/MouseEvent.html#hasPixels()" class="member-name-link">hasPixels()</a> - Method in class dev.tamboui.tui.event.<a href="dev/tamboui/tui/event/MouseEvent.html" title="class in dev.tamboui.tui.event">MouseEvent</a></dt>
-<dd>
-<div class="block">Checks for a pixel report.</div>
 </dd>
 <dt><a href="dev/tamboui/css/cascade/CssStyleResolver.html#hasProperties()" class="member-name-link">hasProperties()</a> - Method in class dev.tamboui.css.cascade.<a href="dev/tamboui/css/cascade/CssStyleResolver.html" title="class in dev.tamboui.css.cascade">CssStyleResolver</a></dt>
 <dd>
@@ -12589,7 +12585,7 @@ for dynamic pseudo-class resolution.</div>
 </dd>
 <dt><a href="dev/tamboui/tui/TuiRunner.html#mouseCellSize()" class="member-name-link">mouseCellSize()</a> - Method in class dev.tamboui.tui.<a href="dev/tamboui/tui/TuiRunner.html" title="class in dev.tamboui.tui">TuiRunner</a></dt>
 <dd>
-<div class="block">Returns the cell dimensions reported at startup for mouse coordinate mapping.</div>
+<div class="block">Returns the latest cell dimensions reported for mouse coordinate mapping.</div>
 </dd>
 <dt><a href="dev/tamboui/tui/TuiConfig.html#mouseCoordinates()" class="member-name-link">mouseCoordinates()</a> - Method in class dev.tamboui.tui.<a href="dev/tamboui/tui/TuiConfig.html" title="class in dev.tamboui.tui">TuiConfig</a></dt>
 <dd>
@@ -12646,6 +12642,11 @@ for dynamic pseudo-class resolution.</div>
 <dt><a href="dev/tamboui/tui/TuiConfig.Builder.html#mouseMotion(boolean)" class="member-name-link">mouseMotion(boolean)</a> - Method in class dev.tamboui.tui.<a href="dev/tamboui/tui/TuiConfig.Builder.html" title="class in dev.tamboui.tui">TuiConfig.Builder</a></dt>
 <dd>
 <div class="block">Sets whether to capture bare mouse motion (hover) events.</div>
+</dd>
+<dt><a href="dev/tamboui/tui/TuiRunner.html#mouseReportingDescription()" class="member-name-link">mouseReportingDescription()</a> - Method in class dev.tamboui.tui.<a href="dev/tamboui/tui/TuiRunner.html" title="class in dev.tamboui.tui">TuiRunner</a></dt>
+<dd>
+<div class="block">Describes the negotiated mouse mode for diagnostics, including the assumed wire origin
+for pixel reports.</div>
 </dd>
 <dt><a href="dev/tamboui/tui/bindings/MouseTrigger.html" class="type-name-link" title="class in dev.tamboui.tui.bindings">MouseTrigger</a> - Class in <a href="dev/tamboui/tui/bindings/package-summary.html">dev.tamboui.tui.bindings</a></dt>
 <dd>
@@ -14569,13 +14570,17 @@ one being typed token-by-token by an LLM) does not flicker as it grows.</div>
 <dd>
 <div class="block">Returns the pixel at the specified coordinates in ARGB format.</div>
 </dd>
+<dt><a href="dev/tamboui/tui/event/EventParser.html#pixelGrid()" class="member-name-link">pixelGrid()</a> - Method in class dev.tamboui.tui.event.<a href="dev/tamboui/tui/event/EventParser.html" title="class in dev.tamboui.tui.event">EventParser</a></dt>
+<dd>
+<div class="block">Returns the latest cell size used for decoding SGR mouse reports.</div>
+</dd>
 <dt><a href="dev/tamboui/tui/event/MouseEvent.html#pixelX()" class="member-name-link">pixelX()</a> - Method in class dev.tamboui.tui.event.<a href="dev/tamboui/tui/event/MouseEvent.html" title="class in dev.tamboui.tui.event">MouseEvent</a></dt>
 <dd>
-<div class="block">Returns the horizontal pixel coordinate.</div>
+<div class="block">Returns the signed horizontal pixel coordinate relative to the terminal surface.</div>
 </dd>
 <dt><a href="dev/tamboui/tui/event/MouseEvent.html#pixelY()" class="member-name-link">pixelY()</a> - Method in class dev.tamboui.tui.event.<a href="dev/tamboui/tui/event/MouseEvent.html" title="class in dev.tamboui.tui.event">MouseEvent</a></dt>
 <dd>
-<div class="block">Returns the vertical pixel coordinate.</div>
+<div class="block">Returns the signed vertical pixel coordinate relative to the terminal surface.</div>
 </dd>
 <dt><a href="dev/tamboui/toolkit/elements/FormFieldElement.html#placeholder(java.lang.String)" class="member-name-link">placeholder(String)</a> - Method in class dev.tamboui.toolkit.elements.<a href="dev/tamboui/toolkit/elements/FormFieldElement.html" title="class in dev.tamboui.toolkit.elements">FormFieldElement</a></dt>
 <dd>
@@ -14676,6 +14681,14 @@ one being typed token-by-token by an LLM) does not flicker as it grows.</div>
 <dt><a href="dev/tamboui/layout/cassowary/Expression.html#plus(dev.tamboui.layout.Fraction)" class="member-name-link">plus(Fraction)</a> - Method in class dev.tamboui.layout.cassowary.<a href="dev/tamboui/layout/cassowary/Expression.html" title="class in dev.tamboui.layout.cassowary">Expression</a></dt>
 <dd>
 <div class="block">Adds a constant to this expression.</div>
+</dd>
+<dt><a href="dev/tamboui/tui/event/MouseEvent.html#pointerX()" class="member-name-link">pointerX()</a> - Method in class dev.tamboui.tui.event.<a href="dev/tamboui/tui/event/MouseEvent.html" title="class in dev.tamboui.tui.event">MouseEvent</a></dt>
+<dd>
+<div class="block">Returns the horizontal pointer position in cells, including sub-cell precision when available.</div>
+</dd>
+<dt><a href="dev/tamboui/tui/event/MouseEvent.html#pointerY()" class="member-name-link">pointerY()</a> - Method in class dev.tamboui.tui.event.<a href="dev/tamboui/tui/event/MouseEvent.html" title="class in dev.tamboui.tui.event">MouseEvent</a></dt>
+<dd>
+<div class="block">Returns the vertical pointer position in cells, including sub-cell precision when available.</div>
 </dd>
 <dt><a href="dev/tamboui/widgets/canvas/shapes/Points.html" class="type-name-link" title="class in dev.tamboui.widgets.canvas.shapes">Points</a> - Class in <a href="dev/tamboui/widgets/canvas/shapes/package-summary.html">dev.tamboui.widgets.canvas.shapes</a></dt>
 <dd>
@@ -15467,6 +15480,10 @@ inheritance behavior, and optional default value.</div>
 <dt><a href="dev/tamboui/backend/panama/unix/LibC.html#read(int,java.lang.foreign.MemorySegment,long)" class="member-name-link">read(int, MemorySegment, long)</a> - Static method in class dev.tamboui.backend.panama.unix.<a href="dev/tamboui/backend/panama/unix/LibC.html" title="class in dev.tamboui.backend.panama.unix">LibC</a></dt>
 <dd>
 <div class="block">Reads from a file descriptor.</div>
+</dd>
+<dt><a href="dev/tamboui/tui/event/EventParser.html#read(dev.tamboui.terminal.TerminalInput,int,dev.tamboui.tui.bindings.Bindings)" class="member-name-link">read(TerminalInput, int, Bindings)</a> - Method in class dev.tamboui.tui.event.<a href="dev/tamboui/tui/event/EventParser.html" title="class in dev.tamboui.tui.event">EventParser</a></dt>
+<dd>
+<div class="block">Reads one event using this session's mouse reporting convention.</div>
 </dd>
 <dt><a href="dev/tamboui/backend/panama/windows/Kernel32.html#readConsoleInput(java.lang.foreign.MemorySegment,java.lang.foreign.MemorySegment,int,java.lang.foreign.MemorySegment)" class="member-name-link">readConsoleInput(MemorySegment, MemorySegment, int, MemorySegment)</a> - Static method in class dev.tamboui.backend.panama.windows.<a href="dev/tamboui/backend/panama/windows/Kernel32.html" title="class in dev.tamboui.backend.panama.windows">Kernel32</a></dt>
 <dd>
@@ -19937,6 +19954,10 @@ same spirit as a highlight.js or VS Code theme.</div>
 <dt><a href="dev/tamboui/terminal/TerminalProbe.Status.html" class="type-name-link" title="enum class in dev.tamboui.terminal">TerminalProbe.Status</a> - Enum Class in <a href="dev/tamboui/terminal/package-summary.html">dev.tamboui.terminal</a></dt>
 <dd>
 <div class="block">Result of a mode query.</div>
+</dd>
+<dt><a href="dev/tamboui/terminal/TerminalProbe.html#terminalVersion()" class="member-name-link">terminalVersion()</a> - Method in class dev.tamboui.terminal.<a href="dev/tamboui/terminal/TerminalProbe.html" title="class in dev.tamboui.terminal">TerminalProbe</a></dt>
+<dd>
+<div class="block">Returns the XTVERSION response for this terminal session.</div>
 </dd>
 <dt><a href="dev/tamboui/backend/panama/unix/PlatformConstants.html#TERMIOS_CC_OFFSET" class="member-name-link">TERMIOS_CC_OFFSET</a> - Static variable in class dev.tamboui.backend.panama.unix.<a href="dev/tamboui/backend/panama/unix/PlatformConstants.html" title="class in dev.tamboui.backend.panama.unix">PlatformConstants</a></dt>
 <dd>
