@@ -35,6 +35,22 @@ class TerminalProbeTest {
     }
 
     @Test
+    void versionReplyPreservesTypeaheadAndRejectsConflictingResponders() throws IOException {
+        TestBackend backend = input("a\033P>|kitty(0.51.1)\033\\b\033[6;16;8t\033[?1c");
+        TerminalProbe probe = new TerminalProbe(backend);
+        probe.query(200);
+        assertThat(backend.rawOutput()).contains("\033[>q");
+        assertThat(probe.terminalVersion()).isEqualTo("kitty(0.51.1)");
+        assertThat(probe.read(1)).isEqualTo((int) 'a');
+        assertThat(probe.read(1)).isEqualTo((int) 'b');
+        assertThat(probe.read(1)).isEqualTo(-2);
+
+        probe = new TerminalProbe(input("\033P>|kitty(0.51.1)\033\\\033P>|XTerm(398)\033\\\033[6;16;8t\033[?1c"));
+        probe.query(200);
+        assertThat(probe.cellWidth()).isZero();
+    }
+
+    @Test
     void timeoutKeepsPartialSequences() throws IOException {
         TerminalProbe probe = new TerminalProbe(input("\033[6;"));
         probe.query(200);

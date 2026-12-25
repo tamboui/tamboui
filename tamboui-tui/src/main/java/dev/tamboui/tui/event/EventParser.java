@@ -10,6 +10,7 @@ import java.io.InterruptedIOException;
 import java.util.OptionalInt;
 import java.util.concurrent.locks.LockSupport;
 
+import dev.tamboui.layout.Size;
 import dev.tamboui.terminal.Backend;
 import dev.tamboui.terminal.TerminalInput;
 import dev.tamboui.tui.bindings.BindingSets;
@@ -28,7 +29,30 @@ public final class EventParser {
     private static final int PEEK_TIMEOUT = 50;
     private static final String PASTE_END = "\u001b[201~";
 
-    private EventParser() {
+    private static final EventParser CELLS = new EventParser(Size.ZERO, false, false);
+
+    private volatile Size pixelGrid;
+    private final boolean inBandResize;
+    private final int sgrOrigin;
+
+    /**
+     * Configures SGR mouse decoding for one terminal session. X10 always uses cells.
+     * @param pixelGrid size of a cell in pixels, or {@link Size#ZERO} for cell reports
+     * @param zeroBasedPixels whether the terminal reports its first pixel as zero
+     * @param inBandResize whether mode 2048 supplies live pixel dimensions
+     */
+    public EventParser(Size pixelGrid, boolean zeroBasedPixels, boolean inBandResize) {
+        this.pixelGrid = pixelGrid;
+        this.inBandResize = inBandResize;
+        this.sgrOrigin = zeroBasedPixels && !pixelGrid.isEmpty() ? 0 : 1;
+    }
+
+    /**
+     * Returns the latest cell size used for decoding SGR mouse reports.
+     * @return the size in pixels, or {@link Size#ZERO} for cell reporting
+     */
+    public Size pixelGrid() {
+        return pixelGrid;
     }
 
     /**
@@ -68,6 +92,18 @@ public final class EventParser {
      * @throws IOException if reading fails
      */
     public static Event readEvent(TerminalInput backend, int timeout, Bindings bindings) throws IOException {
+        return CELLS.read(backend, timeout, bindings);
+    }
+
+    /**
+     * Reads one event using this session's mouse reporting convention.
+     * @param backend terminal input
+     * @param timeout initial read timeout in milliseconds
+     * @param bindings event bindings
+     * @return the parsed event, or null on timeout
+     * @throws IOException if reading fails
+     */
+    public Event read(TerminalInput backend, int timeout, Bindings bindings) throws IOException {
         int c = backend.read(timeout);
 
         if (c == -2) {
@@ -82,7 +118,7 @@ public final class EventParser {
         return parseInput(c, backend, bindings);
     }
 
-    private static Event parseInput(int c, TerminalInput backend, Bindings bindings) throws IOException {
+    private Event parseInput(int c, TerminalInput backend, Bindings bindings) throws IOException {
         if (c == ESC) {
             return parseEscapeSequence(backend, bindings);
         }
@@ -141,7 +177,7 @@ public final class EventParser {
         return KeyEvent.ofKey(event.code(), modifiers, bindings);
     }
 
-    private static Event parseEscapeSequence(TerminalInput backend, Bindings bindings) throws IOException {
+    private Event parseEscapeSequence(TerminalInput backend, Bindings bindings) throws IOException {
         int next = backend.peek(PEEK_TIMEOUT);
 
         if (next == -2 || next == -1) {
@@ -187,7 +223,7 @@ public final class EventParser {
         return KeyEvent.ofKey(KeyCode.UNKNOWN, bindings);
     }
 
-    private static Event parseCSI(TerminalInput backend, Bindings bindings) throws IOException {
+    private Event parseCSI(TerminalInput backend, Bindings bindings) throws IOException {
         int c = backend.read(PEEK_TIMEOUT);
         if (c == -2 || c == -1) {
             return KeyEvent.ofKey(KeyCode.UNKNOWN, bindings);
@@ -267,7 +303,44 @@ public final class EventParser {
             return KeyEvent.ofKey(KeyCode.UNKNOWN, bindings);
         }
 
-        return parseCSIWithParams(sb.toString(), terminator, backend, bindings);
+        String params = sb.toString();
+        if (terminator == 't' && !pixelGrid.isEmpty() && params.startsWith(inBandResize ? "48;" : "6;")) {
+            return updatePixelGrid(params);
+        }
+        return parseCSIWithParams(params, terminator, backend, bindings);
+    }
+
+    // Decode in input order: mouse events already in the queue retain their original grid.
+    private Event updatePixelGrid(String params) {
+        String[] fields = params.split(";", -1);
+        if (fields.length != (inBandResize ? 5 : 3)) {
+            return null;
+        }
+        try {
+            int rows = inBandResize ? dimension(fields[1]) : 1;
+            int columns = inBandResize ? dimension(fields[2]) : 1;
+            int height = dimension(fields[fields.length - 2]);
+            int width = dimension(fields[fields.length - 1]);
+            if (rows <= 0 || columns <= 0 || height <= 0 || width <= 0
+                    || height % rows != 0 || width % columns != 0) {
+                return null;
+            }
+            Size grid = new Size(width / columns, height / rows);
+            if (!grid.equals(pixelGrid)) {
+                pixelGrid = grid;
+                // Ordinary resizes already trigger a redraw through the backend.
+                return inBandResize ? ResizeEvent.of(columns, rows) : null;
+            }
+        } catch (NumberFormatException ignored) {
+            // A malformed size report is not a keystroke. Keep the last valid grid.
+        }
+        return null;
+    }
+
+    private static int dimension(String field) {
+        // Mode 2048 reserves colon-separated subparameters for future extensions.
+        int colon = field.indexOf(':');
+        return Integer.parseInt(colon < 0 ? field : field.substring(0, colon));
     }
 
     private static Event parseCSIWithParams(String params, int terminator, TerminalInput backend, Bindings bindings) throws IOException {
@@ -937,7 +1010,7 @@ public final class EventParser {
         return KeyEvent.ofKey(cursorOrFunctionKey(c), mods, bindings);
     }
 
-    private static Event parseMouseSGR(TerminalInput backend, Bindings bindings) throws IOException {
+    private Event parseMouseSGR(TerminalInput backend, Bindings bindings) throws IOException {
         // SGR mouse format: ESC [ < Cb ; Cx ; Cy M/m
         // where Cb is button code, Cx is column, Cy is row
         // M = press/drag, m = release
@@ -970,10 +1043,10 @@ public final class EventParser {
         int buttonCode = cb - 32;
         // X10 reports every release as button 3, without saying which button was released
         boolean isRelease = (buttonCode & ~(4 | 8 | 16)) == 3;
-        return mouseEvent(buttonCode, cx - 33, cy - 33, isRelease, bindings);
+        return mouseEvent(buttonCode, cx - 33, cy - 33, isRelease, bindings, Size.ZERO);
     }
 
-    private static Event parseMouseParams(String params, boolean isRelease, Bindings bindings) {
+    private Event parseMouseParams(String params, boolean isRelease, Bindings bindings) {
         String[] parts = params.split(";", -1);
         if (parts.length < 3) {
             return KeyEvent.ofKey(KeyCode.UNKNOWN);
@@ -984,16 +1057,16 @@ public final class EventParser {
         int y;
         try {
             buttonCode = Integer.parseInt(parts[0]);
-            x = Integer.parseInt(parts[1]) - 1; // Convert to 0-indexed
-            y = Integer.parseInt(parts[2]) - 1;
-        } catch (NumberFormatException e) {
+            x = Math.subtractExact(Integer.parseInt(parts[1]), sgrOrigin);
+            y = Math.subtractExact(Integer.parseInt(parts[2]), sgrOrigin);
+        } catch (NumberFormatException | ArithmeticException e) {
             return KeyEvent.ofKey(KeyCode.UNKNOWN);
         }
 
-        return mouseEvent(buttonCode, x, y, isRelease, bindings);
+        return mouseEvent(buttonCode, x, y, isRelease, bindings, pixelGrid);
     }
 
-    private static MouseEvent mouseEvent(int buttonCode, int x, int y, boolean isRelease, Bindings bindings) {
+    private static MouseEvent mouseEvent(int buttonCode, int x, int y, boolean isRelease, Bindings bindings, Size pixelGrid) {
         // Parse modifiers from button code
         boolean shift = (buttonCode & 4) != 0;
         boolean alt = (buttonCode & 8) != 0;
@@ -1021,7 +1094,7 @@ public final class EventParser {
                     kind = MouseEventKind.SCROLL_RIGHT;
                     break;
             }
-            return new MouseEvent(kind, MouseButton.NONE, x, y, mods, bindings);
+            return new MouseEvent(kind, MouseButton.NONE, x, y, mods, bindings, pixelGrid);
         }
 
         boolean motion = (button & 32) != 0;
@@ -1056,6 +1129,6 @@ public final class EventParser {
             kind = MouseEventKind.PRESS;
         }
 
-        return new MouseEvent(kind, mouseButton, x, y, mods, bindings);
+        return new MouseEvent(kind, mouseButton, x, y, mods, bindings, pixelGrid);
     }
 }

@@ -132,7 +132,7 @@ public final class TuiRunner implements AutoCloseable {
         backend.onResize(() -> {
             try {
                 Size newSize = backend.size();
-                if (!newSize.equals(lastSize.get())) {
+                if (!newSize.equals(lastSize.get()) || mouse.needsSizeQuery()) {
                     lastSize.set(newSize);
                     resizePending.set(true);
                 }
@@ -158,7 +158,7 @@ public final class TuiRunner implements AutoCloseable {
         }
 
         // Create and start the input reader thread
-        this.inputReader = new TerminalInputReader(input, eventQueue, config.bindings(), running, config.pollTimeout(), mouse.pixelGrid());
+        this.inputReader = new TerminalInputReader(input, eventQueue, config.bindings(), running, config.pollTimeout(), mouse.parser());
         this.inputReader.start();
 
         // Create debug overlay
@@ -502,12 +502,17 @@ public final class TuiRunner implements AutoCloseable {
             // First, check if there are any input events (non-tick) waiting
             // This ensures keyboard/mouse responsiveness even with slow renders
             Event event = findInputEvent();
-            if (event != null) {
-                return event;
+            if (event == null) {
+                event = eventQueue.poll(timeout.toMillis(), TimeUnit.MILLISECONDS);
             }
-
-            // No input events, wait for any event
-            event = eventQueue.poll(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            if (event instanceof ResizeEvent && mouse.needsSizeQuery()) {
+                // Write on the render thread, never from a signal handler or scheduler.
+                try {
+                    mouse.refreshCellSize();
+                } catch (IOException e) {
+                    throw new RuntimeIOException("Failed to query mouse cell size after resize", e);
+                }
+            }
             if (event instanceof TickEvent) {
                 // The scheduler may queue the next tick again
                 tickQueued.set(false);
@@ -664,11 +669,20 @@ public final class TuiRunner implements AutoCloseable {
     }
 
     /**
-     * Returns the cell dimensions reported at startup for mouse coordinate mapping.
+     * Returns the latest cell dimensions reported for mouse coordinate mapping.
      * @return the size in pixels or {@link Size#ZERO} when unknown
      */
     public Size mouseCellSize() {
         return mouse.cellSize();
+    }
+
+    /**
+     * Describes the negotiated mouse mode for diagnostics, including the assumed wire origin
+     * for pixel reports. The format is for display, not parsing.
+     * @return the session's mouse reporting description
+     */
+    public String mouseReportingDescription() {
+        return mouse.description();
     }
 
     /**

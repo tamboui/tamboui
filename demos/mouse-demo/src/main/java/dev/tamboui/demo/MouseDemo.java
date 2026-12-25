@@ -8,6 +8,7 @@ package dev.tamboui.demo;
 
 import java.time.Duration;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -20,6 +21,7 @@ import dev.tamboui.toolkit.app.ToolkitApp;
 import dev.tamboui.toolkit.element.Element;
 import dev.tamboui.toolkit.event.DragHandler;
 import dev.tamboui.toolkit.event.EventResult;
+import dev.tamboui.tui.MouseCoordinates;
 import dev.tamboui.tui.RenderClock;
 import dev.tamboui.tui.TuiConfig;
 import dev.tamboui.tui.event.KeyEvent;
@@ -65,6 +67,11 @@ public class MouseDemo extends ToolkitApp {
     private int autoPrevX = Integer.MIN_VALUE;
     private int autoPrevY = Integer.MIN_VALUE;
 
+    private String position = "Tap or drag to draw";
+    private boolean hasDots;
+    private int dotX;
+    private int dotY;
+
     private MouseDemo() {
     }
 
@@ -82,6 +89,7 @@ public class MouseDemo extends ToolkitApp {
     protected TuiConfig configure() {
         return TuiConfig.builder()
             .mouseCapture(true)
+            .mouseCoordinates(MouseCoordinates.AUTO)
             .mouseMotion(true)
             .tickRate(Duration.ofMillis(50))
             .build();
@@ -99,16 +107,19 @@ public class MouseDemo extends ToolkitApp {
             drive(dt);
         }
 
-        String mode = auto ? "AUTO (move mouse to take over)" : "manual (a: auto)";
+        String mode = auto ? "AUTO" : "DRAW";
         return column(
-            panel(text(" Mouse Demo - drag to draw; buttons & scroll glow and fade - " + mode + " ")
-                .bold().fg(auto ? Color.CYAN : Color.WHITE))
+            panel(text(runner().tuiRunner().mouseReportingDescription())
+                .bold().fg(auto ? Color.CYAN : Color.WHITE)).title("Mouse Demo | " + mode)
                 .rounded().borderColor(auto ? Color.CYAN : Color.DARK_GRAY).length(3),
 
-            row(left.render(), middle.render(), right.render(), scroll.render()).length(5),
+            row(
+                row(left.render(), middle.render(), right.render(), scroll.render()).fill(),
+                widget(this::renderDots).length(5)
+            ).length(5),
 
             panel(widget(canvas))
-                .title("Canvas - drag to draw  (c: clear)")
+                .title(position)
                 .rounded()
                 .borderColor(canvas.empty() ? Color.DARK_GRAY : Color.CYAN)
                 .id("canvas")
@@ -118,9 +129,22 @@ public class MouseDemo extends ToolkitApp {
                 .onDrag(new PaintDrag())
                 .fill(),
 
-            panel(text(" Drag: draw | Click/scroll: glow a tile | a: auto | c: clear | q: Quit ").dim())
+            panel(text(" Tap/drag: draw | Scroll: dot | c: clear | a: auto | q: quit ").dim())
                 .rounded().borderColor(Color.DARK_GRAY).length(3)
         );
+    }
+
+    private void renderDots(Rect area, Buffer buffer) {
+        for (int row = 0; row < Math.min(4, area.height()); row++) {
+            for (int col = 0; col < 2; col++) {
+                int x = area.x() + 1 + col * 2;
+                int y = area.y() + row;
+                if (area.contains(x, y)) {
+                    boolean selected = hasDots && Math.floorMod(dotX, 2) == col && Math.floorMod(dotY, 4) == row;
+                    buffer.setString(x, y, selected ? "●" : "·", Style.EMPTY.fg(selected ? Color.CYAN : Color.GRAY));
+                }
+            }
+        }
     }
 
     private void stopAuto() {
@@ -174,12 +198,12 @@ public class MouseDemo extends ToolkitApp {
         int rx = a.width() / 2 - 2;
         int ry = a.height() / 2 - 1;
         double t = autoTime * 0.8;
-        int x = cx + (int) Math.round(rx * Math.sin(3 * t));
-        int y = cy + (int) Math.round(ry * Math.sin(2 * t + Math.PI / 2));
+        int x = (int) Math.round(2 * (cx + rx * Math.sin(3 * t)));
+        int y = (int) Math.round(4 * (cy + ry * Math.sin(2 * t + Math.PI / 2)));
         if (autoPrevX != Integer.MIN_VALUE) {
-            canvas.paintLineAbsolute(autoPrevX, autoPrevY, x, y, inkR, inkG, inkB);
+            canvas.paintLineAbsolute(autoPrevX, autoPrevY, x, y, inkR, inkG, inkB, true);
         } else {
-            canvas.paintAbsolute(x, y, inkR, inkG, inkB);
+            canvas.paintAbsolute(x, y, inkR, inkG, inkB, true);
         }
         autoPrevX = x;
         autoPrevY = y;
@@ -199,6 +223,24 @@ public class MouseDemo extends ToolkitApp {
             return EventResult.HANDLED;
         }
         return EventResult.UNHANDLED;
+    }
+
+    @Override
+    protected void onStart() {
+        // Observe the original event before drag capture reduces it to integer cells.
+        runner().eventRouter().addGlobalHandler(event -> {
+            if (event instanceof MouseEvent mouse) {
+                hasDots = mouse.pixelX().isPresent();
+                dotX = (int) Math.floor(mouse.pointerX() * 2);
+                dotY = (int) Math.floor(mouse.pointerY() * 4);
+                position = String.format(Locale.ROOT, "%s %.3f,%.3f  cell %d,%d", mouse.kind(),
+                        mouse.pointerX(), mouse.pointerY(), mouse.x(), mouse.y());
+                if (hasDots) {
+                    position += "  px " + mouse.pixelX().getAsInt() + "," + mouse.pixelY().getAsInt();
+                }
+            }
+            return EventResult.UNHANDLED;
+        });
     }
 
     private EventResult handleMouse(MouseEvent event) {
@@ -222,7 +264,9 @@ public class MouseDemo extends ToolkitApp {
             case SCROLL_UP:
             case SCROLL_DOWN:
                 scroll.flash();
-                setInk(0, 200, 255);
+                setInk(scroll.r, scroll.g, scroll.b);
+                canvas.paintAbsolute(hasDots ? dotX : event.x(), hasDots ? dotY : event.y(),
+                        inkR, inkG, inkB, hasDots);
                 return EventResult.HANDLED;
             default:
                 return EventResult.UNHANDLED;
@@ -283,7 +327,8 @@ public class MouseDemo extends ToolkitApp {
      * (which are absolute) can be clipped to the drawing surface. Each painted cell glows at full
      * intensity and fades to black over {@link #DRAW_FADE_SECONDS}.
      */
-    private static final class PaintWidget implements Widget {
+    static final class PaintWidget implements Widget {
+        private static final int[][] DOTS = {{1, 2, 4, 64}, {8, 16, 32, 128}};
         private static final double DRAW_FADE_SECONDS = 3.0;
 
         private final Map<Long, Ink> cells = new ConcurrentHashMap<>();
@@ -302,7 +347,8 @@ public class MouseDemo extends ToolkitApp {
                         (int) (ink.r * ink.intensity),
                         (int) (ink.g * ink.intensity),
                         (int) (ink.b * ink.intensity));
-                    buffer.setString(x, y, "\u2588", Style.EMPTY.fg(color));
+                    String symbol = ink.mask == 0 ? "█" : Character.toString(0x2800 + ink.mask);
+                    buffer.setString(x, y, symbol, Style.EMPTY.fg(color));
                 }
             }
         }
@@ -319,14 +365,28 @@ public class MouseDemo extends ToolkitApp {
             }
         }
 
-        void paintAbsolute(int x, int y, int r, int g, int b) {
-            if (area != null && area.contains(x, y)) {
-                cells.put(((long) x << 32) | (y & 0xFFFFFFFFL), new Ink(r, g, b));
+        void paintAbsolute(int x, int y, int r, int g, int b, boolean braille) {
+            int col = braille ? Math.floorDiv(x, 2) : x;
+            int row = braille ? Math.floorDiv(y, 4) : y;
+            if (area != null && area.contains(col, row)) {
+                long key = ((long) col << 32) | (row & 0xFFFFFFFFL);
+                Ink ink = new Ink(r, g, b);
+                if (braille) {
+                    Ink previous = cells.get(key);
+                    ink.mask = DOTS[x & 1][y & 3] | (previous == null ? 0 : previous.mask);
+                }
+                cells.put(key, ink);
             }
         }
 
-        /** Paints a straight line between two absolute points so a fast drag draws a continuous stroke. */
-        void paintLineAbsolute(int x0, int y0, int x1, int y1, int r, int g, int b) {
+        /** Coordinates are absolute dots in Braille mode, absolute cells otherwise. */
+        void paintLineAbsolute(int x0, int y0, int x1, int y1, int r, int g, int b, boolean braille) {
+            if (area == null || Math.abs((long) x1 - x0) > 2L * area.width() + 8
+                    || Math.abs((long) y1 - y0) > 4L * area.height() + 8) {
+                // Don't walk an arbitrarily long line for an off-screen drag.
+                paintAbsolute(x1, y1, r, g, b, braille);
+                return;
+            }
             int dx = Math.abs(x1 - x0);
             int dy = -Math.abs(y1 - y0);
             int sx = x0 < x1 ? 1 : -1;
@@ -335,7 +395,7 @@ public class MouseDemo extends ToolkitApp {
             int x = x0;
             int y = y0;
             while (true) {
-                paintAbsolute(x, y, r, g, b);
+                paintAbsolute(x, y, r, g, b, braille);
                 if (x == x1 && y == y1) {
                     break;
                 }
@@ -356,6 +416,7 @@ public class MouseDemo extends ToolkitApp {
             private final int r;
             private final int g;
             private final int b;
+            private int mask;
             private double intensity = 1.0;
 
             Ink(int r, int g, int b) {
@@ -388,21 +449,23 @@ public class MouseDemo extends ToolkitApp {
                 stopAuto();
             }
             left.flash();
-            lastX = startX;
-            lastY = startY;
-            canvas.paintAbsolute(startX, startY, inkR, inkG, inkB);
+            lastX = hasDots ? dotX : startX;
+            lastY = hasDots ? dotY : startY;
+            canvas.paintAbsolute(lastX, lastY, inkR, inkG, inkB, hasDots);
         }
 
         @Override
         public void onDrag(int currentX, int currentY, int deltaX, int deltaY) {
-            canvas.paintLineAbsolute(lastX, lastY, currentX, currentY, inkR, inkG, inkB);
-            lastX = currentX;
-            lastY = currentY;
+            int x = hasDots ? dotX : currentX;
+            int y = hasDots ? dotY : currentY;
+            canvas.paintLineAbsolute(lastX, lastY, x, y, inkR, inkG, inkB, hasDots);
+            lastX = x;
+            lastY = y;
         }
 
         @Override
         public void onDragEnd(int endX, int endY) {
-            canvas.paintLineAbsolute(lastX, lastY, endX, endY, inkR, inkG, inkB);
+            onDrag(endX, endY, 0, 0);
         }
     }
 }

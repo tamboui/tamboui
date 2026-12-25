@@ -244,7 +244,7 @@ public final class EventRouter implements AutoCloseable {
             if (DragStateEvent.enabled()) {
                 DragStateEvent.commit(routeId, "cancel", draggingElement.id(), -1, -1);
             }
-            endDrag(-1, -1);
+            clearDrag();
             return EventResult.HANDLED;
         }
 
@@ -394,7 +394,9 @@ public final class EventRouter implements AutoCloseable {
                 if (DragStateEvent.enabled()) {
                     DragStateEvent.commit(routeId, "end", draggingElement.id(), event.x(), event.y());
                 }
-                endDrag(event.x(), event.y());
+                DragHandler handler = dragHandler;
+                clearDrag();
+                handler.onDragEnd(event.x(), event.y());
                 return EventResult.HANDLED;
             }
         }
@@ -515,10 +517,7 @@ public final class EventRouter implements AutoCloseable {
         handler.onDragStart(x, y);
     }
 
-    private void endDrag(int x, int y) {
-        if (dragHandler != null && x >= 0 && y >= 0) {
-            dragHandler.onDragEnd(x, y);
-        }
+    private void clearDrag() {
         this.draggingElement = null;
         this.dragHandler = null;
     }

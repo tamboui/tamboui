@@ -17,7 +17,6 @@ import dev.tamboui.terminal.TerminalInput;
 import dev.tamboui.tui.bindings.Bindings;
 import dev.tamboui.tui.event.Event;
 import dev.tamboui.tui.event.EventParser;
-import dev.tamboui.tui.event.MouseEvent;
 
 /**
  * A dedicated thread for reading terminal input.
@@ -39,7 +38,7 @@ public final class TerminalInputReader implements Runnable {
     private static final int MAX_CONSECUTIVE_ERRORS = 10;
 
     private final TerminalInput backend;
-    private final Size pixelGrid;
+    private final EventParser parser;
     private final BlockingQueue<Event> eventQueue;
     private final Bindings bindings;
     private final AtomicBoolean running;
@@ -63,13 +62,13 @@ public final class TerminalInputReader implements Runnable {
 
     TerminalInputReader(TerminalInput backend, BlockingQueue<Event> eventQueue,
                         Bindings bindings, AtomicBoolean running, Duration pollTimeout) {
-        this(backend, eventQueue, bindings, running, pollTimeout, Size.ZERO);
+        this(backend, eventQueue, bindings, running, pollTimeout, new EventParser(Size.ZERO, false, false));
     }
 
     TerminalInputReader(TerminalInput backend, BlockingQueue<Event> eventQueue,
-                        Bindings bindings, AtomicBoolean running, Duration pollTimeout, Size pixelGrid) {
+                        Bindings bindings, AtomicBoolean running, Duration pollTimeout, EventParser parser) {
         this.backend = backend;
-        this.pixelGrid = pixelGrid;
+        this.parser = parser;
         this.eventQueue = eventQueue;
         this.bindings = bindings;
         this.running = running;
@@ -120,11 +119,8 @@ public final class TerminalInputReader implements Runnable {
 
         while (running.get()) {
             try {
-                Event event = EventParser.readEvent(backend, pollTimeoutMs, bindings);
+                Event event = parser.read(backend, pollTimeoutMs, bindings);
                 consecutiveErrors = 0;
-                if (event instanceof MouseEvent && !pixelGrid.isEmpty()) {
-                    event = ((MouseEvent) event).fromPixels(pixelGrid.width(), pixelGrid.height());
-                }
                 if (event != null) {
                     eventQueue.offer(event);
                 }

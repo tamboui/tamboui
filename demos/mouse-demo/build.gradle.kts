@@ -11,6 +11,9 @@ demo {
 
 dependencies {
     implementation(projects.tambouiToolkit)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.bundles.testing)
+    testImplementation(testFixtures(projects.tambouiCore))
 }
 
 application {

@@ -18,15 +18,18 @@ Sleep 600ms
 MiddleClick 90 18
 Sleep 600ms
 
-# Move the pointer, then scroll over the canvas -> SCROLL tile
+# Scroll at two positions to leave cyan marks and light the SCROLL tile
 MouseMove 60 22
+Sleep 500ms
 ScrollDown 3 60 22
 Sleep 400ms
-ScrollUp 2 60 22
+ScrollUp 2 65 24
 Sleep 600ms
 
-# A left click leaves a dot and sets the ink colour
+# Hold the readout after a tap, then move to the next cell
 Click 20 30
+Sleep 800ms
+Click 21 30
 Sleep 600ms
 
 # Drag draws a stroke across the canvas

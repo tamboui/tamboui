@@ -19,10 +19,12 @@ public final class TerminalProbe implements TerminalInput {
     private static final String CSI = "\033[";
     private static final String QUERY = KittyKeyboardSupport.querySequence()
             + CSI + "?2026$p" + CSI + "?2027$p" + CSI + "?2048$p"
-            + CSI + "?1016$p" + CSI + "16t" + CSI + "c";
+            + CSI + "?1016$p" + CSI + "16t" + CSI + ">q" + CSI + "c";
     private static final Pattern REPLY = Pattern.compile(
             "\033\\[(?:\\?([0-9;]*)c|\\?(2026|2027|2048|1016);([0-4])\\$y"
                     + "|6;([0-9]{1,5});([0-9]{1,5})t|\\?([0-9]{1,4})u)");
+
+    private static final Pattern VERSION = Pattern.compile("\033P>\\|([ -~]+)\033\\\\\\z");
 
     private final Backend backend;
     private final ArrayDeque<Integer> pending = new ArrayDeque<>();
@@ -32,6 +34,7 @@ public final class TerminalProbe implements TerminalInput {
     private int cellWidth;
     private int cellHeight;
     private int keyboardFlags = -1;
+    private String terminalVersion;
 
     /** Result of a mode query. */
     public enum Status {
@@ -92,6 +95,18 @@ public final class TerminalProbe implements TerminalInput {
                 start = input.length();
             }
             input.appendCodePoint(ch);
+            // XTVERSION is DCS > | text ST; the ESC in ST is not a new CSI.
+            if (ch == '\\' && start == input.length() - 2) {
+                Matcher version = VERSION.matcher(input);
+                if (version.find()) {
+                    if (terminalVersion != null && !terminalVersion.equals(version.group(1))) {
+                        cellWidth = cellHeight = -1;
+                    }
+                    terminalVersion = version.group(1);
+                    input.setLength(version.start());
+                }
+                start = -1;
+            }
             if (start >= 0 && (ch == 'c' || ch == 'u' || ch == 'y' || ch == 't')) {
                 Matcher match = REPLY.matcher(input).region(start, input.length());
                 if (match.matches()) {
@@ -148,6 +163,14 @@ public final class TerminalProbe implements TerminalInput {
     public boolean isSet(int mode) {
         int state = modes.getOrDefault(mode, 0);
         return state == 1 || state == 3;
+    }
+
+    /**
+     * Returns the XTVERSION response for this terminal session.
+     * @return terminal name and version, or an empty string if unavailable
+     */
+    public String terminalVersion() {
+        return terminalVersion == null ? "" : terminalVersion;
     }
 
     /**

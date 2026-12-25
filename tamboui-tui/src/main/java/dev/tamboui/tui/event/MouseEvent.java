@@ -5,7 +5,9 @@
 package dev.tamboui.tui.event;
 
 import java.util.Optional;
+import java.util.OptionalInt;
 
+import dev.tamboui.layout.Size;
 import dev.tamboui.tui.bindings.Actions;
 import dev.tamboui.tui.bindings.BindingSets;
 import dev.tamboui.tui.bindings.Bindings;
@@ -44,8 +46,9 @@ public final class MouseEvent implements Event {
     private final MouseButton button;
     private final int x;
     private final int y;
-    private final int pixelX;
-    private final int pixelY;
+    private final int reportX;
+    private final int reportY;
+    private final Size pixelGrid;
     private final KeyModifiers modifiers;
     private final Bindings bindings;
 
@@ -86,17 +89,18 @@ public final class MouseEvent implements Event {
         KeyModifiers modifiers,
         Bindings bindings
     ) {
-        this(kind, button, x, y, modifiers, bindings, -1, -1);
+        this(kind, button, x, y, modifiers, bindings, Size.ZERO);
     }
 
-    private MouseEvent(MouseEventKind kind, MouseButton button, int x, int y, KeyModifiers modifiers,
-                       Bindings bindings, int pixelX, int pixelY) {
-        this.pixelX = pixelX;
-        this.pixelY = pixelY;
+    MouseEvent(MouseEventKind kind, MouseButton button, int x, int y, KeyModifiers modifiers,
+               Bindings bindings, Size pixelGrid) {
+        this.reportX = x;
+        this.reportY = y;
+        this.pixelGrid = pixelGrid;
         this.kind = kind;
         this.button = button;
-        this.x = x;
-        this.y = y;
+        this.x = pixelGrid.isEmpty() ? x : Math.floorDiv(x, pixelGrid.width());
+        this.y = pixelGrid.isEmpty() ? y : Math.floorDiv(y, pixelGrid.height());
         this.modifiers = modifiers;
         this.bindings = bindings;
     }
@@ -290,41 +294,35 @@ public final class MouseEvent implements Event {
     }
 
     /**
-     * Interprets an SGR report as pixels while preserving cell-based hit testing.
-     * @param cellWidth width in pixels
-     * @param cellHeight height in pixels
-     * @return an event with both cell and pixel coordinates
+     * Returns the horizontal pointer position in cells, including sub-cell precision when available.
+     * @return fractional column, or {@link #x()} for a cell report
      */
-    public MouseEvent fromPixels(int cellWidth, int cellHeight) {
-        if (cellWidth <= 0 || cellHeight <= 0) {
-            throw new IllegalArgumentException("Cell dimensions must be positive");
-        }
-        return new MouseEvent(kind, button, Math.floorDiv(x, cellWidth), Math.floorDiv(y, cellHeight),
-                modifiers, bindings, x, y);
+    public double pointerX() {
+        return pixelGrid.isEmpty() ? x : (double) reportX / pixelGrid.width();
     }
 
     /**
-     * Checks for a pixel report.
-     * @return true if the event includes sub-cell coordinates
+     * Returns the vertical pointer position in cells, including sub-cell precision when available.
+     * @return fractional row, or {@link #y()} for a cell report
      */
-    public boolean hasPixels() {
-        return pixelX >= 0 && pixelY >= 0;
+    public double pointerY() {
+        return pixelGrid.isEmpty() ? y : (double) reportY / pixelGrid.height();
     }
 
     /**
-     * Returns the horizontal pixel coordinate.
-     * @return zero-based pixel position, or -1 for a cell report
+     * Returns the signed horizontal pixel coordinate relative to the terminal surface.
+     * @return zero-based pixel position, or empty for a cell report
      */
-    public int pixelX() {
-        return pixelX;
+    public OptionalInt pixelX() {
+        return pixelGrid.isEmpty() ? OptionalInt.empty() : OptionalInt.of(reportX);
     }
 
     /**
-     * Returns the vertical pixel coordinate.
-     * @return zero-based pixel position, or -1 for a cell report
+     * Returns the signed vertical pixel coordinate relative to the terminal surface.
+     * @return zero-based pixel position, or empty for a cell report
      */
-    public int pixelY() {
-        return pixelY;
+    public OptionalInt pixelY() {
+        return pixelGrid.isEmpty() ? OptionalInt.empty() : OptionalInt.of(reportY);
     }
 
     /**
@@ -395,7 +393,7 @@ public final class MouseEvent implements Event {
         MouseEvent that = (MouseEvent) o;
         return x == that.x
             && y == that.y
-            && pixelX == that.pixelX && pixelY == that.pixelY
+            && reportX == that.reportX && reportY == that.reportY && pixelGrid.equals(that.pixelGrid)
             && kind == that.kind
             && button == that.button
             && modifiers.equals(that.modifiers);
@@ -407,8 +405,9 @@ public final class MouseEvent implements Event {
         result = 31 * result + (button != null ? button.hashCode() : 0);
         result = 31 * result + Integer.hashCode(x);
         result = 31 * result + Integer.hashCode(y);
-        result = 31 * result + pixelX;
-        result = 31 * result + pixelY;
+        result = 31 * result + reportX;
+        result = 31 * result + reportY;
+        result = 31 * result + pixelGrid.hashCode();
         result = 31 * result + modifiers.hashCode();
         return result;
     }
