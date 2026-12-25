@@ -271,6 +271,28 @@ include::{snippets-dir}/dev/tamboui/docs/snippets/CoreConceptsSnippets.java[tag=
 include::{snippets-dir}/dev/tamboui/docs/snippets/CoreConceptsSnippets.java[tag=mouse-event-basics,indent=0]
 ----
 
+Mouse coordinates `x()` and `y()` identify the zero-based cell containing the pointer.
+Use `pointerX()` and `pointerY()` for fractional cells. With cell-only input these return the same whole-cell positions.
+For example, pixel (83, 37) with 8 by 16 pixel cells gives cell (10, 2) and pointer (10.375, 2.3125).
+
+With `mouseCapture(true)`, set `mouseCoordinates(MouseCoordinates.AUTO)` to request SGR pixel reports
+when mode 1016 and a consistent cell size are available. `CELL` is the default; `PIXEL` requires support.
+The startup probe uses XTVERSION to recognize Kitty and Ghostty's zero-based reports.
+Other terminals, including unidentified ones, are assumed to use xterm's one-based reports.
+`TuiRunner.mouseReportingDescription()` shows the terminal, cell dimensions when known, and assumed wire origin for diagnostics.
+Run `./run-demo.sh mouse-demo` to see which of the eight Braille dots a tap selects.
+`pixelX()` and `pixelY()` return normalized zero-based `OptionalInt` values, empty for cell reports.
+
+When available, in-band resize reports (mode 2048) update the pixel grid in input order.
+Each mouse event keeps the grid it was decoded with. `TuiRunner.mouseCellSize()` returns the latest grid.
+Otherwise, the runner requests a fresh cell size (`CSI 16 t`) when processing a backend resize notification,
+even if the row and column counts have not changed. It keeps using the last valid size until a reply arrives.
+If the terminal sends no notification on font zoom, the runner cannot detect that change.
+
+If the terminal reports a drag or release outside its surface, positions can be negative or beyond the last cell.
+For example, pixel -1 is in cell -1. A captured toolkit drag still receives `onDragEnd` on release;
+Escape cancels it without calling that handler.
+
 === TickEvent
 
 Tick events fire periodically for animations. A tick is a pulse that asks for a redraw; it carries no time.

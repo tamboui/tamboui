@@ -11,7 +11,9 @@ import java.time.Duration;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import dev.tamboui.layout.Size;
 import dev.tamboui.terminal.Backend;
+import dev.tamboui.terminal.TerminalInput;
 import dev.tamboui.tui.bindings.Bindings;
 import dev.tamboui.tui.event.Event;
 import dev.tamboui.tui.event.EventParser;
@@ -35,7 +37,8 @@ public final class TerminalInputReader implements Runnable {
 
     private static final int MAX_CONSECUTIVE_ERRORS = 10;
 
-    private final Backend backend;
+    private final TerminalInput backend;
+    private final EventParser parser;
     private final BlockingQueue<Event> eventQueue;
     private final Bindings bindings;
     private final AtomicBoolean running;
@@ -54,7 +57,18 @@ public final class TerminalInputReader implements Runnable {
     public TerminalInputReader(Backend backend, BlockingQueue<Event> eventQueue,
                                Bindings bindings, AtomicBoolean running,
                                Duration pollTimeout) {
+        this((TerminalInput) backend, eventQueue, bindings, running, pollTimeout);
+    }
+
+    TerminalInputReader(TerminalInput backend, BlockingQueue<Event> eventQueue,
+                        Bindings bindings, AtomicBoolean running, Duration pollTimeout) {
+        this(backend, eventQueue, bindings, running, pollTimeout, new EventParser(Size.ZERO, false, false));
+    }
+
+    TerminalInputReader(TerminalInput backend, BlockingQueue<Event> eventQueue,
+                        Bindings bindings, AtomicBoolean running, Duration pollTimeout, EventParser parser) {
         this.backend = backend;
+        this.parser = parser;
         this.eventQueue = eventQueue;
         this.bindings = bindings;
         this.running = running;
@@ -105,7 +119,7 @@ public final class TerminalInputReader implements Runnable {
 
         while (running.get()) {
             try {
-                Event event = EventParser.readEvent(backend, pollTimeoutMs, bindings);
+                Event event = parser.read(backend, pollTimeoutMs, bindings);
                 consecutiveErrors = 0;
                 if (event != null) {
                     eventQueue.offer(event);

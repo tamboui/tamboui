@@ -15,7 +15,7 @@ import dev.tamboui.layout.Size;
  * Backend interface for terminal operations.
  * Implementations handle the actual terminal I/O.
  */
-public interface Backend extends AutoCloseable {
+public interface Backend extends AutoCloseable, TerminalInput {
 
     /**
      * Draws the given cell updates to the terminal.

@@ -4,7 +4,9 @@
  */
 package dev.tamboui.toolkit.event;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,11 +21,14 @@ import dev.tamboui.toolkit.elements.TextAreaElement;
 import dev.tamboui.toolkit.focus.FocusManager;
 import dev.tamboui.tui.event.KeyCode;
 import dev.tamboui.tui.event.KeyEvent;
+import dev.tamboui.tui.event.MouseButton;
+import dev.tamboui.tui.event.MouseEvent;
 import dev.tamboui.widgets.form.SelectFieldState;
 import dev.tamboui.widgets.input.TextAreaState;
 import dev.tamboui.widgets.input.TextInputState;
 
 import static dev.tamboui.toolkit.Toolkit.formField;
+import static dev.tamboui.toolkit.Toolkit.text;
 import static dev.tamboui.toolkit.Toolkit.textArea;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -48,6 +53,36 @@ class EventRouterTest extends AbstractElementTest {
         if (element.isFocusable() && element.id() != null) {
             focusManager.registerFocusable(element.id(), area);
         }
+    }
+
+    @Test
+    void releaseOutsideTheScreenEndsDragButEscapeCancelsIt() {
+        List<String> calls = new ArrayList<>();
+        registerElement(text("drag").onDrag(new DragHandler() {
+            @Override
+            public void onDragStart(int x, int y) {
+                calls.add("start");
+            }
+
+            @Override
+            public void onDrag(int x, int y, int dx, int dy) {
+                calls.add("drag " + x + "," + y);
+            }
+
+            @Override
+            public void onDragEnd(int x, int y) {
+                calls.add("end " + x + "," + y);
+            }
+        }), new Rect(0, 0, 4, 1));
+
+        router.route(MouseEvent.press(MouseButton.LEFT, 1, 0));
+        router.route(MouseEvent.drag(MouseButton.LEFT, -2, 0));
+        router.route(MouseEvent.release(MouseButton.LEFT, -1, -1));
+        assertThat(router.isDragging()).isFalse();
+        router.route(MouseEvent.press(MouseButton.LEFT, 1, 0));
+        router.route(KeyEvent.ofKey(KeyCode.ESCAPE));
+        assertThat(router.isDragging()).isFalse();
+        assertThat(calls).containsExactly("start", "drag -2,0", "end -1,-1", "start");
     }
 
     private KeyEvent downKey() {
