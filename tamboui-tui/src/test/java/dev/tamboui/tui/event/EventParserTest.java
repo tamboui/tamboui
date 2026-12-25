@@ -19,7 +19,9 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.tamboui.terminal.TerminalProbe;
 import dev.tamboui.terminal.TestBackend;
+import dev.tamboui.tui.bindings.BindingSets;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -76,6 +78,21 @@ class EventParserTest {
         assertThatThrownBy(() -> EventParser.readEvent(backend, 0))
             .isInstanceOf(EOFException.class)
             .hasMessageContaining("Terminal input closed");
+    }
+
+    @Test
+    void startupProbeLeavesReplyShapedPasteIntact() throws IOException {
+        String paste = "👩\u200D💻🇩🇰界\033[?2027;1$y\033[?7u\033[6;99;99t\033P>|fake\033\\\033[?1c";
+        String input = "\033[200~" + paste + "\033[201~\033[?2027;0$y\033[?1;2c\033[A";
+        TerminalProbe probe = new TerminalProbe(new QueueBackend(input.codePoints().toArray()));
+        probe.query(200);
+
+        assertThat(EventParser.readEvent(probe, 0, BindingSets.defaults())).isEqualTo(new PasteEvent(paste));
+        assertThat(probe.mode(2027)).isEqualTo(TerminalProbe.Status.NOT_SUPPORTED);
+        assertThat(probe.terminalVersion()).isEmpty();
+        assertThat(probe.keyboardFlags()).isEqualTo(-1);
+        assertThat(probe.cellWidth()).isZero();
+        assertThat(EventParser.readEvent(probe, 0, BindingSets.defaults())).isEqualTo(KeyEvent.ofKey(KeyCode.UP));
     }
 
     @Test

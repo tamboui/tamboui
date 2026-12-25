@@ -253,6 +253,23 @@ include::{snippets-dir}/dev/tamboui/docs/snippets/CoreConceptsSnippets.java[tag=
 
 Examples: `ListWidget`, `Table`, `Tabs`, `TextInput`
 
+== Terminal capability detection
+
+For low-level applications, create one `TerminalProbe` per backend after entering raw mode and before starting an input reader.
+Constructing the probe sends nothing. Calling `probe.query(200)` sends one batch with a shared 200 ms read budget.
+The batch queries Kitty keyboard flags, DEC modes 2026, 2027, 2048 and 1016, cell dimensions and XTVERSION.
+The first primary device attributes (DA1) reply ends the wait. Repeated calls reuse the result.
+Only replies before that fence contribute to the result. A multiplexer can forward additional replies after DA1.
+Conflicting cell sizes make the dimensions unknown; conflicting XTVERSION replies make only the terminal identity unknown.
+
+`probe.mode(2027)` reports `SUPPORTED` for a switchable or permanently enabled mode.
+An explicit rejection, permanent reset, conflicting replies or a DA1 fence without that mode gives `NOT_SUPPORTED`.
+Without a mode reply or a fence the result is `NO_RESPONSE`. Use `probe.isSet(2027)` to check whether the mode was already active.
+
+Read subsequent input through the probe, not the backend. For example, use
+`EventParser.readEvent(probe, timeoutMs, bindings)` to process keys and bracketed pastes buffered during detection before reading new input.
+Do not start a second reader alongside a runner.
+
 == Event System
 
 {project-name} supports keyboard, mouse, and tick events:
