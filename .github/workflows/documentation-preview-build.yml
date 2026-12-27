@@ -25,8 +25,8 @@ jobs:
           distribution: graalvm-community
           java-version: '25'
           github-token: ${{ github.token }}
-      - uses: gradle/actions/wrapper-validation@v5
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: gradle/actions/setup-gradle@v6
         with:
           cache-disabled: true
       - name: Build documentation
