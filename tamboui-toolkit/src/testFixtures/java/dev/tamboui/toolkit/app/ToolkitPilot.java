@@ -5,10 +5,15 @@
 package dev.tamboui.toolkit.app;
 
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import dev.tamboui.layout.Rect;
 import dev.tamboui.layout.Size;
 import dev.tamboui.terminal.TestBackend;
+import dev.tamboui.tui.RenderThread;
 import dev.tamboui.tui.TuiRunner;
 import dev.tamboui.tui.event.KeyCode;
 import dev.tamboui.tui.event.KeyEvent;
@@ -26,6 +31,7 @@ import dev.tamboui.tui.pilot.Pilot;
 public final class ToolkitPilot implements Pilot {
 
     private static final int DEFAULT_PAUSE_MS = 50;
+    private static final Duration LOOKUP_TIMEOUT = Duration.ofSeconds(5);
 
     private final TuiRunner tuiRunner;
     private final TestBackend backend;
@@ -154,16 +160,57 @@ public final class ToolkitPilot implements Pilot {
 
     @Override
     public Rect findElement(String elementId) throws ElementNotFoundException {
-        Rect area = runner.elementRegistry().getArea(elementId);
-        if (area == null) {
+        if (RenderThread.isRenderThread()) {
+            Rect area = runner.elementRegistry().getArea(elementId);
+            if (area == null) {
+                throw new ElementNotFoundException("Element not found: " + elementId);
+            }
+            return area;
+        }
+        CompletableFuture<Rect> future = new CompletableFuture<>();
+        runner.runOnRenderThread(() -> future.complete(runner.elementRegistry().getArea(elementId)));
+        Rect found;
+        try {
+            found = future.get(LOOKUP_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for element lookup: " + elementId, e);
+        } catch (TimeoutException e) {
+            throw new IllegalStateException("Timed out waiting for element lookup: " + elementId, e);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException) {
+                throw (RuntimeException) cause;
+            }
+            throw new IllegalStateException("Failed to lookup element: " + elementId, cause);
+        }
+        if (found == null) {
             throw new ElementNotFoundException("Element not found: " + elementId);
         }
-        return area;
+        return found;
     }
 
     @Override
     public boolean hasElement(String elementId) {
-        return runner.elementRegistry().contains(elementId);
+        if (RenderThread.isRenderThread()) {
+            return runner.elementRegistry().contains(elementId);
+        }
+        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        runner.runOnRenderThread(() -> future.complete(runner.elementRegistry().contains(elementId)));
+        try {
+            return future.get(LOOKUP_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for element lookup: " + elementId, e);
+        } catch (TimeoutException e) {
+            throw new IllegalStateException("Timed out waiting for element lookup: " + elementId, e);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException) {
+                throw (RuntimeException) cause;
+            }
+            throw new IllegalStateException("Failed to lookup element: " + elementId, cause);
+        }
     }
 
     private void dispatch(dev.tamboui.tui.event.Event event) {
