@@ -132,16 +132,6 @@ class AbstractBackendDrawTest {
     }
 
     @Test
-    @DisplayName("emoji with zero-width joiner")
-    void zwjEmoji() throws IOException {
-        Buffer previous = Buffer.empty(Rect.of(12, 2));
-        previous.setString(0, 0, "abcd", Style.EMPTY);
-        Buffer next = Buffer.empty(Rect.of(12, 2));
-        next.setString(0, 0, "a👨‍🦲d", Style.EMPTY);
-        assertDrawMatchesCellByCell(previous, next);
-    }
-
-    @Test
     @DisplayName("style changes inside a run")
     void styleChangeInsideRun() throws IOException {
         Buffer previous = Buffer.empty(Rect.of(16, 2));
@@ -246,9 +236,9 @@ class AbstractBackendDrawTest {
         }
     }
 
-    private static final class CapturingBackend extends AbstractBackend {
+    static final class CapturingBackend extends AbstractBackend {
 
-        private final StringBuilder output = new StringBuilder();
+        final StringBuilder output = new StringBuilder();
 
         @Override
         public void writeRaw(byte[] data) {

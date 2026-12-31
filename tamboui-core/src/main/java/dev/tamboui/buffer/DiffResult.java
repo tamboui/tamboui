@@ -179,6 +179,16 @@ public final class DiffResult {
     }
 
     /**
+     * Returns the row-major index just past the row that holds the given index.
+     *
+     * @param index a row-major index, as returned by {@link #runStart(int)}
+     * @return the index of the first cell of the next row
+     */
+    public int rowEnd(int index) {
+        return index - index % srcWidth + srcWidth;
+    }
+
+    /**
      * Returns the x coordinate of the i-th changed cell.
      * <p>
      * This is an index-based view over the runs and costs O({@link #runCount()}) per call.

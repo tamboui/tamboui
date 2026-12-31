@@ -6,9 +6,11 @@ package dev.tamboui.terminal;
 
 import java.io.IOException;
 
+import dev.tamboui.buffer.Cell;
 import dev.tamboui.buffer.DiffResult;
 import dev.tamboui.error.RuntimeIOException;
 import dev.tamboui.layout.Position;
+import dev.tamboui.text.CharWidth;
 
 /**
  * Base class for terminal backends that produce ANSI output.
@@ -25,6 +27,9 @@ import dev.tamboui.layout.Position;
  */
 public abstract class AbstractBackend implements Backend {
 
+    private static final String AUTOWRAP_OFF = "\u001b[?7l";
+    private static final String AUTOWRAP_ON = "\u001b[?7h";
+
     /** Reusable buffer for cursor escape sequences – avoids per-call allocation. */
     private final StringBuilder cursorBuf = new StringBuilder(16);
 
@@ -40,8 +45,11 @@ public abstract class AbstractBackend implements Backend {
      * Iterates the runs of horizontally adjacent changed cells in {@link DiffResult},
      * positions the cursor once per run, and writes the run's cells using
      * {@link AnsiCellWriter}. Because a run never crosses a row, the terminal's own
-     * cursor advance carries the writer through the run and no per-cell cursor move
-     * is ever emitted.
+     * cursor advance carries the writer through the run.
+     * <p>
+     * The exception is an emoji sequence that terminals do not agree on the width of. The
+     * cursor is moved explicitly after it, and the cells it may have been drawn over are
+     * written again, even if they did not change.
      * <p>
      * Cursor moves use the field-level {@code cursorBuf} StringBuilder and
      * {@link #writeRaw(CharSequence)} to avoid a {@code toString()} allocation.
@@ -74,19 +82,85 @@ public abstract class AbstractBackend implements Backend {
                 if (p == end) {
                     continue;
                 }
-                // ANSI CUP: \e[row;colH  (1-based)
-                cursorBuf.setLength(0);
-                cursorBuf.append("\u001b[");
-                cursorBuf.append(diff.yOf(p) + 1);
-                cursorBuf.append(';');
-                cursorBuf.append(diff.xOf(p) + 1);
-                cursorBuf.append('H');
-                writeRaw(cursorBuf);
-                for (; p < end; p++) {
-                    cellWriter.writeCell(diff.cellAt(p));
+                moveTo(diff.xOf(p), diff.yOf(p));
+                int rowEnd = diff.rowEnd(p);
+                while (p < end) {
+                    Cell cell = diff.cellAt(p);
+                    int reach = uncertainReach(cell.symbol());
+                    if (reach == 0) {
+                        cellWriter.writeCell(cell);
+                        p++;
+                        continue;
+                    }
+                    int next = p + 1;
+                    while (next < rowEnd && diff.cellAt(next).isContinuation()) {
+                        next++;
+                    }
+                    // Blank the cells first: the terminal may advance less than they span.
+                    Cell blank = new Cell(" ", cell.style());
+                    for (int i = p; i < next; i++) {
+                        cellWriter.writeCell(blank);
+                    }
+                    moveTo(diff.xOf(p), diff.yOf(p));
+                    // It may also advance more: do not let it wrap onto the next row.
+                    boolean mayWrap = p + reach > rowEnd;
+                    if (mayWrap) {
+                        writeRaw(AUTOWRAP_OFF);
+                    }
+                    cellWriter.writeCell(cell);
+                    if (mayWrap) {
+                        writeRaw(AUTOWRAP_ON);
+                    }
+                    // Repaint what it may have drawn over, changed or not.
+                    end = Math.max(end, Math.min(p + reach, rowEnd));
+                    if (next < end) {
+                        moveTo(diff.xOf(next), diff.yOf(next));
+                    }
+                    p = next;
                 }
             }
         }
+    }
+
+    private void moveTo(int x, int y) throws IOException {
+        // ANSI CUP: \e[row;colH  (1-based)
+        cursorBuf.setLength(0);
+        cursorBuf.append("\u001b[").append(y + 1).append(';').append(x + 1).append('H');
+        writeRaw(cursorBuf);
+    }
+
+    /**
+     * Returns 0 if every terminal advances the cursor by the width of {@code symbol}, otherwise
+     * the most columns a terminal may advance.
+     * <p>
+     * Terminals disagree on emoji sequences. For a family of three, one that clusters graphemes
+     * advances 2 columns and one that adds up code points, such as VTE, advances 6. The latter
+     * also ignores VS16, so a keyboard followed by VS16 advances 1 instead of 2.
+     */
+    private static int uncertainReach(String symbol) {
+        int length = symbol.length();
+        if (length < 2) {
+            return 0;
+        }
+        int reach = 0;
+        boolean uncertain = false;
+        for (int i = 0; i < length; ) {
+            int codePoint = symbol.codePointAt(i);
+            i += Character.charCount(codePoint);
+            if (codePoint >= 0x1F3FB && codePoint <= 0x1F3FF) {
+                // A skin tone is a wide emoji of its own where it is not merged into its base.
+                reach += 2;
+                uncertain |= i > 2;
+            } else if (codePoint == 0xFE0F) {
+                reach++;
+                uncertain = true;
+            } else {
+                int width = CharWidth.of(codePoint);
+                uncertain |= reach > 0 && width > 0;
+                reach += width;
+            }
+        }
+        return uncertain ? reach : 0;
     }
 
     /**

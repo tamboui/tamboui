@@ -412,4 +412,33 @@ class CharWidthTest {
         // 🦲 = U+1F9B2 (standalone bald emoji)
         assertThat(CharWidth.of(0x1F9B2)).isEqualTo(2);
     }
+
+    @Test
+    @DisplayName("Symbols with text presentation are one cell wide, and two with VS16")
+    void textDefaultSymbolsAreNarrowWithoutVs16() {
+        int[] codePoints = {
+            0x2B05,  // left arrow
+            0x1F170, // A button (blood type)
+            0x1F321, // thermometer
+            0x1F3CC, // person golfing
+            0x1F5A5, // desktop computer
+            0x1F6E0, // hammer and wrench
+        };
+        for (int codePoint : codePoints) {
+            String symbol = new String(Character.toChars(codePoint));
+            assertThat(CharWidth.of(symbol)).as("U+%X", codePoint).isEqualTo(1);
+            assertThat(CharWidth.of(symbol + "\uFE0F")).as("U+%X U+FE0F", codePoint).isEqualTo(2);
+        }
+        assertThat(CharWidth.of(0x1F000)).as("mahjong tile").isEqualTo(1);
+        assertThat(CharWidth.of(0x1F0A1)).as("playing card").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Emoji next to narrow symbols of the same block stay two cells wide")
+    void wideNeighboursOfNarrowSymbols() {
+        int[] codePoints = {0x1F004, 0x1F0CF, 0x1F18E, 0x1F320, 0x1F32D, 0x1F3CA, 0x1F3CF, 0x1F5FB, 0x1F6CC, 0x1F90C, 0x1FAE8};
+        for (int codePoint : codePoints) {
+            assertThat(CharWidth.of(codePoint)).as("U+%X", codePoint).isEqualTo(2);
+        }
+    }
 }
