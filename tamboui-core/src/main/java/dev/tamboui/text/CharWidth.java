@@ -28,27 +28,26 @@ public final class CharWidth {
     // Each byte stores the display width (0, 1, or 2) for that code point.
     private static final byte[] BMP_WIDTHS = new byte[0x10000];
 
-    // Sorted start values of supplementary plane wide ranges
+    // Sorted start/end values of supplementary plane wide ranges: the code points of
+    // U+1F000..U+1FAFF with East_Asian_Width=W (EastAsianWidth-18.0.0.txt), then CJK.
+    // Not whole blocks: U+1F321 thermometer or U+1F5A5 desktop computer are one cell wide
+    // unless VS16 follows. Differs from the file in two places: Regional Indicators count as
+    // two, and U+1F7DA is left out because terminals do not know it yet.
     private static final int[] SUPPLEMENTARY_WIDE_STARTS = {
-            0x1F000, // Mahjong Tiles, Domino Tiles
-            0x1F0A0, // Playing Cards
-            0x1F100, // Enclosed Alphanumeric Supplement
-            0x1F1E0, // Regional Indicator Symbols (Flags)
-            0x1F200, // Enclosed Ideographic Supplement
-            0x1F300, // Miscellaneous Symbols and Pictographs
-            0x1F600, // Emoticons
-            0x1F680, // Transport and Map Symbols
-            0x1F7E0, // Geometric Shapes Extended: large coloured circles and squares
-            0x1F7F0, // Geometric Shapes Extended: heavy equals sign
-            0x1F900, // Supplemental Symbols and Pictographs
-            0x1FA00, // Chess Symbols
-            0x1FA70, // Symbols and Pictographs Extended-A
-            0x20000, // CJK Unified Ideographs Extension B-F, CJK Compat Supplement
+            0x1F004, 0x1F0CF, 0x1F18E, 0x1F191, 0x1F1AE, 0x1F1E6, 0x1F210, 0x1F240,
+            0x1F250, 0x1F260, 0x1F300, 0x1F32D, 0x1F337, 0x1F37E, 0x1F3A0, 0x1F3CF,
+            0x1F3E0, 0x1F3F4, 0x1F3F8, 0x1F440, 0x1F442, 0x1F4FF, 0x1F54B, 0x1F550,
+            0x1F57A, 0x1F595, 0x1F5A4, 0x1F5FB, 0x1F680, 0x1F6CC, 0x1F6D0, 0x1F6D5,
+            0x1F6DC, 0x1F6EB, 0x1F6F4, 0x1F7E0, 0x1F7F0, 0x1F90C, 0x1F93C, 0x1F947,
+            0x1FA70, 0x1FA80, 0x1FAC8, 0x1FACC, 0x1FADF, 0x1FAEF, 0x20000,
     };
     private static final int[] SUPPLEMENTARY_WIDE_ENDS = {
-            0x1F02F, 0x1F0FF, 0x1F1DF, 0x1F1FF, 0x1F2FF,
-            0x1F5FF, 0x1F64F, 0x1F6FF, 0x1F7EB, 0x1F7F0, 0x1F9FF, 0x1FA6F,
-            0x1FAFF, 0x2FA1F,
+            0x1F004, 0x1F0CF, 0x1F18E, 0x1F19A, 0x1F1AE, 0x1F202, 0x1F23B, 0x1F248,
+            0x1F251, 0x1F265, 0x1F320, 0x1F335, 0x1F37C, 0x1F393, 0x1F3CA, 0x1F3D3,
+            0x1F3F0, 0x1F3F4, 0x1F43E, 0x1F440, 0x1F4FC, 0x1F53D, 0x1F54E, 0x1F567,
+            0x1F57A, 0x1F596, 0x1F5A4, 0x1F64F, 0x1F6C5, 0x1F6CC, 0x1F6D2, 0x1F6D9,
+            0x1F6DF, 0x1F6EC, 0x1F6FC, 0x1F7EB, 0x1F7F0, 0x1F93A, 0x1F945, 0x1F9FF,
+            0x1FA7C, 0x1FAC6, 0x1FAC8, 0x1FADD, 0x1FAEB, 0x1FAFA, 0x2FA1F,
     };
 
     // Sorted start/end values of supplementary plane zero-width ranges
@@ -160,7 +159,6 @@ public final class CharWidth {
                 {0x2795, 0x2797},   // Heavy Plus, Minus, Division
                 {0x27B0, 0x27B0},   // Curly Loop
                 {0x27BF, 0x27BF},   // Double Curly Loop
-                {0x2B05, 0x2B07},   // Arrows with emoji presentation
                 {0x2B1B, 0x2B1C},   // Large Black/White Square
                 {0x2B50, 0x2B50},   // Star
                 {0x2B55, 0x2B55},   // Heavy Large Circle
